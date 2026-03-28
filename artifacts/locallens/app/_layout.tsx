@@ -17,6 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CameraProvider } from "@/context/CameraContext";
 import { LayersProvider } from "@/context/LayersContext";
+import { ScanHistoryProvider } from "@/context/ScanHistoryContext";
 
 if (process.env.EXPO_PUBLIC_DOMAIN) {
   setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
@@ -55,13 +56,15 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <LayersProvider>
-            <CameraProvider>
-              <GestureHandlerRootView style={{ flex: 1 }}>
-                <KeyboardProvider>
-                  <RootLayoutNav />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
-            </CameraProvider>
+            <ScanHistoryProvider>
+              <CameraProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  <KeyboardProvider>
+                    <RootLayoutNav />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </CameraProvider>
+            </ScanHistoryProvider>
           </LayersProvider>
         </QueryClientProvider>
       </ErrorBoundary>

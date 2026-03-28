@@ -19,9 +19,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AROverlay } from "@/components/AROverlay";
 import { AddLayerSheet } from "@/components/AddLayerSheet";
+import { ScanHistorySheet } from "@/components/ScanHistorySheet";
 import { Colors } from "@/constants/colors";
 import { useCameraContext } from "@/context/CameraContext";
 import { useLayers } from "@/context/LayersContext";
+import { useScanHistory } from "@/context/ScanHistoryContext";
 
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
@@ -29,7 +31,9 @@ export default function CameraScreen() {
   const cameraRef = useRef<CameraView>(null);
   const { isAnalyzing, currentAnalysis, setCurrentAnalysis, analyzeScene, capturedPhotoUri, setCapturedPhotoUri } = useCameraContext();
   const { addLayer } = useLayers();
+  const { addScan, history } = useScanHistory();
   const [showAddLayer, setShowAddLayer] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const pulseRing = useRef(new Animated.Value(1)).current;
 
@@ -85,6 +89,7 @@ export default function CameraScreen() {
           tags: ["chair", "curse", "england", "verified"],
         };
         setCurrentAnalysis(mockAnalysis);
+        await addScan(mockAnalysis);
       } else {
         const photo = await cameraRef.current?.takePictureAsync({ base64: true, quality: 0.6 });
         if (photo?.base64) {
@@ -92,6 +97,7 @@ export default function CameraScreen() {
           const result = await analyzeScene(photo.base64);
           if (result) {
             setCurrentAnalysis(result);
+            await addScan(result, photo.uri);
           } else {
             const fallback = {
               title: "Anomaly in the Signal",
@@ -101,6 +107,7 @@ export default function CameraScreen() {
               tags: ["anomaly", "unclassified", "flagged"],
             };
             setCurrentAnalysis(fallback);
+            await addScan(fallback, photo.uri);
           }
         }
       }
@@ -126,7 +133,7 @@ export default function CameraScreen() {
         "Object Hack";
       await Share.share({
         title: currentAnalysis.title,
-        message: `[${typeLabel}] ${currentAnalysis.title}\n\n${currentAnalysis.content}\n\nDetected with LocalLens AR Scanner`,
+        message: `[${typeLabel}] ${currentAnalysis.title}\n\n${currentAnalysis.content}\n\nDetected by LocalLens — Point at anything. Uncover the truth.`,
       });
     } catch {}
   };
@@ -134,6 +141,11 @@ export default function CameraScreen() {
   const handleDismiss = () => {
     setCurrentAnalysis(null);
     setCapturedPhotoUri(null);
+  };
+
+  const handleOpenHistory = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowHistory(true);
   };
 
   return (
@@ -164,6 +176,20 @@ export default function CameraScreen() {
           <Text style={styles.taglineText}>Point at anything. Uncover the truth.</Text>
         </View>
       </View>
+
+      {/* History badge — top right */}
+      <TouchableOpacity
+        style={[styles.historyBtn, { top: topPad + 12 }]}
+        onPress={handleOpenHistory}
+        activeOpacity={0.8}
+      >
+        <Feather name="clock" size={17} color={Colors.textSecondary} />
+        {history.length > 0 && (
+          <View style={styles.historyBadge}>
+            <Text style={styles.historyBadgeText}>{history.length > 9 ? "9+" : history.length}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
 
       {!currentAnalysis && !isAnalyzing && (
         <View style={styles.scanGuide} pointerEvents="none">
@@ -229,6 +255,15 @@ export default function CameraScreen() {
         initialContent={currentAnalysis?.content ?? ""}
         initialType={currentAnalysis?.type ?? "user"}
         capturedPhotoUri={capturedPhotoUri}
+      />
+
+      <ScanHistorySheet
+        visible={showHistory}
+        onClose={() => setShowHistory(false)}
+        onSelectScan={(record) => {
+          setCurrentAnalysis(record.analysis);
+          if (record.photoUri) setCapturedPhotoUri(record.photoUri);
+        }}
       />
     </View>
   );
@@ -337,6 +372,36 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "500",
     letterSpacing: 0.4,
+  },
+  historyBtn: {
+    position: "absolute",
+    right: 16,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(15,8,32,0.75)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Colors.border,
+    zIndex: 20,
+  },
+  historyBadge: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.eerieViolet,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  historyBadgeText: {
+    color: Colors.white,
+    fontSize: 9,
+    fontWeight: "800",
   },
   scanGuide: {
     position: "absolute",

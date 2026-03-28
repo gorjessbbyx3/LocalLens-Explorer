@@ -115,7 +115,19 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
 
   useEffect(() => {
     if (analysis) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (analysis.type === "scary") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setTimeout(() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        }, 350);
+      } else if (analysis.type === "hack") {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        setTimeout(() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        }, 200);
+      } else {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
       Animated.parallel([
         Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
         Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 8, useNativeDriver: true }),
