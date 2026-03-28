@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "1aYPCBRQRD2dHIYrE7ZXq"
+uri = "file://README.md"
+type = "text"
+title = "LocalLens README.md"
