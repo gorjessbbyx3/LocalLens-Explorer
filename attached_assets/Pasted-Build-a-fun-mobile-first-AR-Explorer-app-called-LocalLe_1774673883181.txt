@@ -1,0 +1,26 @@
+Build a fun, mobile-first AR Explorer app called "LocalLens" using Expo/React Native for easy iOS and Android preview in Expo Go. The core experience: Users point their phone camera at real-world objects, places, or landmarks. The AI analyzes the scene in real-time and overlays educational facts, creative stories, or fun legends directly on the camera view in AR style.
+
+Target audience: Locals and tourists who want magical, shareable discoveries. Add a strong Hawaii/aloha flavor — for example, generate stories inspired by Hawaiian legends, beaches, volcanoes, or hidden island spots in Honolulu and Oahu.
+
+MVP features (build these first):
+- Full-screen camera view with real-time AR overlays (text bubbles, simple generated images/icons, subtle animations like floating particles or glow effects)
+- AI-powered scene analysis: Use device camera + multimodal vision (like Grok vision or GPT-4o) to detect objects/places and generate:
+  - Short educational facts
+  - Creative storytelling (e.g., "This Waikiki beach rock holds a hidden legend about...")
+- Button to "Add My Layer": Users create persistent user-generated AR layers — add their own notes, short stories, photos, or drawings anchored to the object/location (use simple image recognition, GPS coordinates, or basic visual anchoring for persistence)
+- Gallery tab: Browse your saved layers + a local/community discoveries feed (focus on Hawaii spots first)
+- Share button: Export overlay as image/video or shareable link
+- Vibrant, tropical UI: Ocean blues, sunset oranges, palm greens, clean modern design with playful Hawaiian motifs (lei icons, wave patterns)
+
+Workflow with Agent 4:
+1. On the infinite canvas, generate 5 design variants for the main screens:
+   - Camera + overlay screen (minimal text, illustrated, immersive full-screen, playful animated, and one with strong Hawaiian cultural energy)
+   - Input/creation screen for new layers
+   - Gallery/browse screen
+2. Then launch parallel agents to build:
+   - Agent A: Camera integration + basic AR overlay rendering (inspired by Replit's Spookseek AR example — use camera, motion sensors, and projected overlays if full ARKit/ARCore is limited in Expo)
+   - Agent B: Multimodal AI integration for scene description, facts, and creative storytelling (include Hawaii legend prompts as examples)
+   - Agent C: Persistence for user layers (Replit DB, local storage, or simple backend — save by GPS/image hash)
+   - Agent D: Gallery UI + share/export features
+
+Make it smooth, performant on mobile, and fun to demo. Prioritize quick camera startup and delightful "aha" moments. Support Expo Go preview immediately. This is for the Replit Agent 4 Buildathon — emphasize creative use of parallel agents and canvas.

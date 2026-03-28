@@ -15,24 +15,27 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **Mobile**: Expo (React Native) with Expo Router
 
 ## Structure
 
 ```text
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
+│   ├── api-server/         # Express API server
+│   └── locallens/          # LocalLens AR Explorer mobile app (Expo)
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+│   ├── db/                 # Drizzle ORM schema + DB connection
+│   ├── integrations-openai-ai-server/  # OpenAI server-side integration
+│   └── integrations-openai-ai-react/   # OpenAI React hooks
+├── scripts/                # Utility scripts
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── tsconfig.json
+└── package.json
 ```
 
 ## TypeScript & Composite Projects
@@ -55,42 +58,61 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing (10mb limit for image payloads), routes at `/api`
+- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/locallens.ts` handles AI scene analysis
+- Depends on: `@workspace/db`, `@workspace/api-zod`, `@workspace/integrations-openai-ai-server`
+
+Key API endpoint:
+- `POST /api/locallens/analyze` — accepts base64 image, returns Hawaiian legend/fact/story via GPT-4o vision
+
+### `artifacts/locallens` (`@workspace/locallens`)
+
+LocalLens AR Explorer — mobile app built with Expo/React Native.
+
+**Screens:**
+- `app/(tabs)/index.tsx` — Camera screen with AR overlay, scan button, real-time analysis
+- `app/(tabs)/gallery.tsx` — Discoveries gallery with filtering (All/Legends/Facts/Mine)
+
+**Context:**
+- `context/LayersContext.tsx` — AR layers state management with AsyncStorage persistence + Hawaii seed data
+- `context/CameraContext.tsx` — Camera capture and scene analysis state
+
+**Components:**
+- `components/AROverlay.tsx` — AR-style floating overlay with animations and particle effects
+- `components/LayerCard.tsx` — Discovery card for gallery view
+- `components/AddLayerSheet.tsx` — Modal for creating user AR layers
+- `components/LayerDetailModal.tsx` — Full detail view for a layer
+
+**Colors:** `constants/colors.ts` — Hawaiian tropical palette (ocean blues, sunset oranges, palm greens)
+
+### `lib/integrations-openai-ai-server` (`@workspace/integrations-openai-ai-server`)
+
+Server-side OpenAI integration using Replit AI Integrations proxy. Exports `openai` client, `generateImageBuffer`, `batchProcess`.
 
 ### `lib/db` (`@workspace/db`)
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+Database layer using Drizzle ORM with PostgreSQL. (Currently no custom tables — using AsyncStorage in mobile app for persistence.)
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
+## AI Integration
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+Uses **Replit AI Integrations** for OpenAI access (no user API key needed, billed to Replit credits).
 
-### `lib/api-spec` (`@workspace/api-spec`)
+- `AI_INTEGRATIONS_OPENAI_BASE_URL` — auto-configured by Replit
+- `AI_INTEGRATIONS_OPENAI_API_KEY` — auto-configured by Replit
+- Model: `gpt-5.2` with vision for scene analysis
+- System prompt: Hawaiian legends and culture focused
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
+## Features
 
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
+- Full-screen camera view (real device on iOS/Android, simulated on web)
+- AI multimodal scene analysis with Hawaiian legend/fact/story generation
+- AR-style overlay with animated particles, glowing scan ring
+- User-created AR layers with GPS anchoring and photo attachment
+- Gallery with filtering (All/Legends/Facts/Mine)
+- Community discovery feed with 5 Hawaii seed layers
+- Like/share functionality
+- Persistent storage via AsyncStorage
 
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
+## Production migrations
 
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+Handled by Replit when publishing. In development, use `pnpm --filter @workspace/db run push`.
