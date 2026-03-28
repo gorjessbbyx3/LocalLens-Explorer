@@ -10,6 +10,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import {
+  Circle,
+  Ellipse,
+  Line,
+  Polygon,
+  Rect,
+  Svg,
+} from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
@@ -30,24 +38,123 @@ const TYPE_CONFIG = {
     icon: "tool" as const,
     color: Colors.neonGreen,
     label: "OBJECT HACK",
+    subLabel: "LocalLens Detection",
     glowColor: "rgba(0,255,136,0.3)",
     gradient: ["rgba(0,255,136,0.12)", "rgba(0,208,132,0.06)"] as const,
+    dimColor: "#00D084",
   },
   urban_legend: {
     icon: "eye" as const,
     color: Colors.eerieViolet,
     label: "URBAN LEGEND",
+    subLabel: "LocalLens Detection",
     glowColor: "rgba(167,139,250,0.3)",
     gradient: ["rgba(167,139,250,0.15)", "rgba(124,58,237,0.06)"] as const,
+    dimColor: "#7C3AED",
   },
   scary: {
     icon: "alert-triangle" as const,
     color: Colors.bloodRed,
     label: "CREEPY REPORT",
+    subLabel: "LocalLens Detection",
     glowColor: "rgba(255,59,48,0.3)",
     gradient: ["rgba(255,59,48,0.15)", "rgba(220,38,38,0.06)"] as const,
+    dimColor: "#DC2626",
   },
 };
+
+// SVG illustrated icons per type (translated from mockup)
+function EyeIcon({ color }: { color: string }) {
+  const lashAngles = [0, 30, 60, 120, 150, 180, 210, 240, 300, 330];
+  return (
+    <Svg viewBox="0 0 80 80" width="100%" height="100%">
+      <Circle cx="40" cy="40" r="38" stroke={color} strokeWidth="1" strokeOpacity="0.3" />
+      <Ellipse cx="40" cy="40" rx="28" ry="16" stroke={color} strokeWidth="1.5" strokeOpacity="0.6" />
+      <Circle cx="40" cy="40" r="10" fill={color} fillOpacity="0.3" stroke={color} strokeWidth="1.5" />
+      <Circle cx="40" cy="40" r="5" fill={color} />
+      {lashAngles.map((a, i) => {
+        const rad = (a * Math.PI) / 180;
+        return (
+          <Line
+            key={i}
+            x1={40 + Math.cos(rad) * 20}
+            y1={40 + Math.sin(rad) * 20}
+            x2={40 + Math.cos(rad) * 36}
+            y2={40 + Math.sin(rad) * 36}
+            stroke={color}
+            strokeWidth="1"
+            strokeOpacity="0.4"
+          />
+        );
+      })}
+    </Svg>
+  );
+}
+
+function TriangleIcon({ color }: { color: string }) {
+  const dripX = [28, 35, 42, 49, 56];
+  return (
+    <Svg viewBox="0 0 80 80" width="100%" height="100%">
+      <Polygon points="40,8 74,68 6,68" stroke={color} strokeWidth="2" strokeOpacity="0.5" fill={color} fillOpacity="0.08" />
+      <Polygon points="40,18 66,62 14,62" stroke={color} strokeWidth="1" strokeOpacity="0.3" fill="none" />
+      {dripX.map((x, i) => (
+        <Line
+          key={i}
+          x1={x}
+          y1={68}
+          x2={x + (i % 2 === 0 ? 0 : 2)}
+          y2={72 + i * 2}
+          stroke={color}
+          strokeWidth="1.5"
+          strokeOpacity="0.5"
+        />
+      ))}
+      <Rect x="37" y="30" width="6" height="22" rx="2" fill={color} fillOpacity="0.8" />
+      <Circle cx="40" cy="58" r="3" fill={color} fillOpacity="0.8" />
+    </Svg>
+  );
+}
+
+function GearIcon({ color }: { color: string }) {
+  const toothAngles = [0, 45, 90, 135, 180, 225, 270, 315];
+  return (
+    <Svg viewBox="0 0 80 80" width="100%" height="100%">
+      <Circle cx="40" cy="40" r="14" stroke={color} strokeWidth="2" strokeOpacity="0.7" fill={color} fillOpacity="0.08" />
+      <Circle cx="40" cy="40" r="6" fill={color} fillOpacity="0.5" />
+      {toothAngles.map((a, i) => {
+        const rad = (a * Math.PI) / 180;
+        return (
+          <Line
+            key={i}
+            x1={40 + Math.cos(rad) * 14}
+            y1={40 + Math.sin(rad) * 14}
+            x2={40 + Math.cos(rad) * 22}
+            y2={40 + Math.sin(rad) * 22}
+            stroke={color}
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeOpacity="0.7"
+          />
+        );
+      })}
+      <Line x1="8" y1="40" x2="22" y2="40" stroke={color} strokeWidth="1" strokeOpacity="0.4" />
+      <Line x1="58" y1="40" x2="72" y2="40" stroke={color} strokeWidth="1" strokeOpacity="0.4" />
+      <Line x1="40" y1="8" x2="40" y2="22" stroke={color} strokeWidth="1" strokeOpacity="0.4" />
+      <Line x1="40" y1="58" x2="40" y2="72" stroke={color} strokeWidth="1" strokeOpacity="0.4" />
+      <Circle cx="8" cy="40" r="3" fill={color} fillOpacity="0.5" />
+      <Circle cx="72" cy="40" r="3" fill={color} fillOpacity="0.5" />
+      <Circle cx="40" cy="8" r="3" fill={color} fillOpacity="0.5" />
+      <Circle cx="40" cy="72" r="3" fill={color} fillOpacity="0.5" />
+    </Svg>
+  );
+}
+
+function IllustratedIcon({ type, color, size = 32 }: { type: string; color: string; size?: number }) {
+  const svgProps = { width: size, height: size };
+  if (type === "scary") return <View style={svgProps}><TriangleIcon color={color} /></View>;
+  if (type === "hack") return <View style={svgProps}><GearIcon color={color} /></View>;
+  return <View style={svgProps}><EyeIcon color={color} /></View>;
+}
 
 export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }: AROverlayProps) {
   const insets = useSafeAreaInsets();
@@ -56,6 +163,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const glitchAnim = useRef(new Animated.Value(0)).current;
   const scanLineAnim = useRef(new Animated.Value(0)).current;
+  const iconPulseAnim = useRef(new Animated.Value(0.6)).current;
   const particleAnims = useRef(
     Array.from({ length: 8 }, () => ({
       y: new Animated.Value(0),
@@ -112,6 +220,16 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
       });
     }
   }, [isAnalyzing]);
+
+  // Icon pulse loop (for the illustrated badge)
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(iconPulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
+        Animated.timing(iconPulseAnim, { toValue: 0.6, duration: 1500, useNativeDriver: true }),
+      ])
+    ).start();
+  }, []);
 
   useEffect(() => {
     if (analysis) {
@@ -209,22 +327,57 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
             },
           ]}
         >
-          <View style={[styles.cardGlow, { shadowColor: config.color }]} />
-          <LinearGradient
-            colors={["rgba(8,0,16,0.98)", "rgba(15,8,32,0.96)"]}
-            style={styles.cardGradient}
+          {/* Card body */}
+          <View
+            style={[
+              styles.cardBody,
+              {
+                borderColor: config.color + "40",
+                shadowColor: config.color,
+              },
+            ]}
           >
-            <View style={[styles.typeAccentBar, { backgroundColor: config.color }]} />
+            {/* Illustrated header band */}
+            <View
+              style={[
+                styles.cardHeaderBand,
+                {
+                  borderBottomColor: config.color + "25",
+                  backgroundColor: config.color + "0C",
+                },
+              ]}
+            >
+              {/* Illustrated icon with pulse glow */}
+              <Animated.View
+                style={[
+                  styles.illustratedIconWrap,
+                  {
+                    borderColor: config.color + "50",
+                    opacity: iconPulseAnim,
+                    shadowColor: config.color,
+                  },
+                ]}
+              >
+                <IllustratedIcon type={analysis.type} color={config.color} size={28} />
+              </Animated.View>
 
-            <View style={styles.cardHeader}>
-              <View style={[styles.typeBadge, { backgroundColor: config.color + "20", borderColor: config.color + "40" }]}>
-                <Feather name={config.icon} size={12} color={config.color} />
-                <Text style={[styles.typeLabel, { color: config.color }]}>{config.label}</Text>
+              {/* Type label + sub-label */}
+              <View style={styles.cardHeaderText}>
+                <Text style={[styles.typeLabel, { color: config.color }]}>
+                  {config.label}
+                </Text>
+                <Text style={[styles.typeSubLabel, { color: config.color + "66" }]}>
+                  {config.subLabel}
+                </Text>
               </View>
+
+              {/* Confidence + dismiss */}
               <View style={styles.headerRight}>
-                {analysis.confidence && (
+                {analysis.confidence != null && (
                   <View style={styles.confidenceBadge}>
-                    <Text style={styles.confidenceText}>{Math.round(analysis.confidence * 100)}%</Text>
+                    <Text style={styles.confidenceText}>
+                      {Math.round(analysis.confidence * 100)}%
+                    </Text>
                   </View>
                 )}
                 <TouchableOpacity onPress={onDismiss} style={styles.dismissButton}>
@@ -233,37 +386,62 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
               </View>
             </View>
 
-            <Text style={styles.analysisTitle}>{analysis.title}</Text>
-            <Text style={styles.analysisContent} numberOfLines={5}>
-              {analysis.content}
-            </Text>
+            {/* Card content */}
+            <View style={styles.cardContent}>
+              <Text style={styles.analysisTitle}>{analysis.title}</Text>
+              <Text style={styles.analysisContent} numberOfLines={5}>
+                {analysis.content}
+              </Text>
 
-            {analysis.tags.length > 0 && (
-              <View style={styles.tagsRow}>
-                {analysis.tags.slice(0, 4).map(tag => (
-                  <View key={tag} style={[styles.tag, { borderColor: config.color + "30" }]}>
-                    <Text style={[styles.tagText, { color: config.color + "CC" }]}>#{tag}</Text>
-                  </View>
-                ))}
+              {/* Tags with ◆ diamond prefix */}
+              {analysis.tags.length > 0 && (
+                <View style={styles.tagsRow}>
+                  {analysis.tags.slice(0, 4).map((tag) => (
+                    <View
+                      key={tag}
+                      style={[
+                        styles.tag,
+                        { borderColor: config.color + "35", backgroundColor: config.color + "12" },
+                      ]}
+                    >
+                      <Text style={[styles.tagDiamond, { color: config.color + "88" }]}>◆</Text>
+                      <Text style={[styles.tagText, { color: config.color }]}>#{tag}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* Actions */}
+              <View style={styles.cardActions}>
+                <TouchableOpacity
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: config.color + "20",
+                      borderColor: config.color + "50",
+                      shadowColor: config.color,
+                    },
+                  ]}
+                  onPress={onSave}
+                  activeOpacity={0.8}
+                >
+                  <Feather name="bookmark" size={15} color={config.color} />
+                  <Text style={[styles.actionBtnText, { color: config.color }]}>Save Layer</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.shareIconBtn} onPress={onShare} activeOpacity={0.8}>
+                  <Feather name="share-2" size={17} color={Colors.textSecondary} />
+                </TouchableOpacity>
               </View>
-            )}
-
-            <View style={styles.cardActions}>
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: config.color + "20", borderColor: config.color + "40", borderWidth: 1 }]}
-                onPress={onSave}
-                activeOpacity={0.8}
-              >
-                <Feather name="bookmark" size={15} color={config.color} />
-                <Text style={[styles.actionBtnText, { color: config.color }]}>Save Layer</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.shareIconBtn} onPress={onShare} activeOpacity={0.8}>
-                <Feather name="share-2" size={17} color={Colors.textSecondary} />
-              </TouchableOpacity>
             </View>
-          </LinearGradient>
 
-          <View style={[styles.glowBar, { backgroundColor: config.color }]} />
+            {/* Bottom illustrated glow bar */}
+            <LinearGradient
+              colors={["transparent", config.color, "transparent"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.glowBar}
+            />
+          </View>
         </Animated.View>
       )}
     </View>
@@ -335,53 +513,52 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 14,
     right: 14,
-    borderRadius: 18,
+  },
+  cardBody: {
+    borderRadius: 20,
     overflow: "hidden",
-    shadowColor: Colors.black,
-    shadowOpacity: 0.7,
+    borderWidth: 1.5,
+    backgroundColor: "rgba(8,0,16,0.97)",
+    shadowOpacity: 0.35,
     shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 22,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 20,
   },
-  cardGlow: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+  cardHeaderBand: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  illustratedIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "transparent",
+    padding: 5,
     shadowOpacity: 0.5,
-    shadowRadius: 30,
-    elevation: 0,
+    shadowRadius: 10,
+    elevation: 6,
   },
-  typeAccentBar: {
-    height: 2,
-    opacity: 0.8,
-    marginBottom: 14,
-  },
-  cardGradient: {
-    paddingHorizontal: 18,
-    paddingBottom: 18,
-    paddingTop: 0,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  typeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
+  cardHeaderText: {
+    flex: 1,
   },
   typeLabel: {
     fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.5,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
+  typeSubLabel: {
+    fontSize: 9,
+    fontWeight: "500",
+    letterSpacing: 0.8,
+    marginTop: 1,
   },
   headerRight: {
     flexDirection: "row",
@@ -403,17 +580,22 @@ const styles = StyleSheet.create({
   dismissButton: {
     padding: 3,
   },
+  cardContent: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 16,
+  },
   analysisTitle: {
     color: Colors.text,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "800",
     marginBottom: 8,
-    lineHeight: 24,
+    lineHeight: 23,
     letterSpacing: -0.3,
   },
   analysisContent: {
     color: Colors.textSecondary,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 21,
     marginBottom: 12,
   },
@@ -424,15 +606,20 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   tag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 5,
-    backgroundColor: "transparent",
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  tagDiamond: {
+    fontSize: 7,
   },
   tagText: {
     fontSize: 10,
-    fontWeight: "600",
+    fontWeight: "700",
     letterSpacing: 0.3,
   },
   cardActions: {
@@ -446,8 +633,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
-    paddingVertical: 11,
-    borderRadius: 10,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 4,
   },
   actionBtnText: {
     fontSize: 13,
@@ -455,17 +646,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   shareIconBtn: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     backgroundColor: Colors.surfaceLight,
-    borderRadius: 10,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
     borderColor: Colors.border,
   },
   glowBar: {
-    height: 2,
-    opacity: 0.7,
+    height: 3,
+    opacity: 0.65,
   },
 });
