@@ -277,7 +277,7 @@ router.get("/locallens/skills", (_req, res) => {
     skills: [
       {
         name: "analyze",
-        endpoint: "POST /locallens/analyze",
+        endpoint: "POST /api/locallens/analyze",
         description: "Three-phase pipeline: vision identification → web research → grounded AI generation. Sends a base64 image, returns urban legend / scary / hack overlay content.",
         phases: ["identify", "research", "generate"],
         input: { image: "base64 JPEG string" },
@@ -285,14 +285,14 @@ router.get("/locallens/skills", (_req, res) => {
       },
       {
         name: "research",
-        endpoint: "POST /locallens/research",
+        endpoint: "POST /api/locallens/research",
         description: "On-demand web research for any topic using Wikipedia REST API and DuckDuckGo Instant Answers. Results are cached for 10 minutes.",
         input: { topic: "string" },
         output: { wiki: "WikiSummary | null", additionalWiki: "WikiSummary | null", ddg: "DDGResult | null", hasContext: "boolean" },
       },
       {
         name: "skills",
-        endpoint: "GET /locallens/skills",
+        endpoint: "GET /api/locallens/skills",
         description: "Returns this skills manifest.",
         input: {},
         output: { skills: "SkillDefinition[]" },
