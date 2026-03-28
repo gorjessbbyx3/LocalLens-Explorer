@@ -6,7 +6,6 @@ import { router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Platform,
   Share,
@@ -23,7 +22,6 @@ import { ScanHistorySheet } from "@/components/ScanHistorySheet";
 import { Colors } from "@/constants/colors";
 import { useCameraContext } from "@/context/CameraContext";
 import type { SceneAnalysis } from "@/context/CameraContext";
-import { useLayers } from "@/context/LayersContext";
 import { useScanHistory } from "@/context/ScanHistoryContext";
 
 // Web builds don't have the native animation module — fall back to JS
@@ -31,48 +29,68 @@ const NDV = Platform.OS !== "web";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-/** How long to display a result before auto-dismissing in live mode (ms) */
 const AUTO_DISPLAY_MS = 9000;
-/** Pause between auto-dismissal and the next capture (ms) */
 const AUTO_PAUSE_MS = 1500;
-/** Initial delay before the first auto-scan fires (ms) */
 const AUTO_INITIAL_DELAY_MS = 800;
-
-/** Mock analyses cycling for web preview */
-const WEB_MOCK_ANALYSES: SceneAnalysis[] = [
-  {
-    title: "Busby's Death Chair — 63 Verified Deaths",
-    content: "The chair profile you're pointing at matches the most documented cursed object in English history. Thomas Busby's stoop chair, preserved at Thirsk Museum in North Yorkshire, has been linked to 63 documented deaths since 1702. The museum now suspends it from the ceiling so visitors cannot sit in it. Reports from pub staff in the 1970s describe an 'unusually high rate of fatal accidents' among anyone who occupied the seat on a dare.",
-    type: "urban_legend" as const,
-    confidence: 0.88,
-    tags: ["chair", "curse", "england", "verified"],
-  },
-  {
-    title: "OSHA Silent Zone — The 17% You Never See",
-    content: "OSHA inspection reports from 2019 reveal that 17% of commercial buildings in the US have at least one space classified as a 'structural shadow' — areas that haven't been formally inspected in over a decade due to access classification errors in permit filings. These aren't hidden rooms. They're bureaucratic blind spots, filed incorrectly and quietly forgotten.",
-    type: "scary" as const,
-    confidence: 0.81,
-    tags: ["osha", "buildings", "inspection", "hidden"],
-  },
-  {
-    title: "NASA Field Repair Protocol #7",
-    content: "Per NASA's ISS maintenance manual (Section 7.4.2), astronauts are trained to use household zip ties in a specific triple-lock configuration to temporarily stabilize fractured structural supports in zero-G environments. The same technique scales to terrestrial emergency repairs. Three standard 4mm zip ties chained and tensioned at 22kg form a temporary field tourniquet rated for arterial pressure.",
-    type: "hack" as const,
-    confidence: 0.91,
-    tags: ["nasa", "hack", "ziptie", "field-repair"],
-  },
-];
-let webMockIdx = 0;
-function nextWebMock(): SceneAnalysis {
-  const m = WEB_MOCK_ANALYSES[webMockIdx % WEB_MOCK_ANALYSES.length];
-  webMockIdx++;
-  return m;
-}
+const ERROR_DISPLAY_MS = 5000;
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// ─── Error banner component ───────────────────────────────────────────────────
+
+interface ScanErrorProps {
+  message: string;
+  detail?: string;
+  onDismiss: () => void;
+  topOffset: number;
+}
+
+function ScanErrorBanner({ message, detail, onDismiss, topOffset }: ScanErrorProps) {
+  const slideAnim = useRef(new Animated.Value(-80)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    Animated.parallel([
+      Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 8, useNativeDriver: NDV }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: NDV }),
+    ]).start();
+
+    const timer = setTimeout(() => {
+      Animated.parallel([
+        Animated.timing(slideAnim, { toValue: -80, duration: 300, useNativeDriver: NDV }),
+        Animated.timing(fadeAnim, { toValue: 0, duration: 300, useNativeDriver: NDV }),
+      ]).start(() => onDismiss());
+    }, ERROR_DISPLAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <Animated.View
+      style={[
+        styles.errorBanner,
+        { top: topOffset, opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+      ]}
+      pointerEvents="box-none"
+    >
+      <View style={styles.errorBannerInner}>
+        <View style={styles.errorIconWrap}>
+          <Feather name="alert-triangle" size={15} color={Colors.warnAmber} />
+        </View>
+        <View style={styles.errorText}>
+          <Text style={styles.errorTitle}>{message}</Text>
+          {detail ? <Text style={styles.errorDetail}>{detail}</Text> : null}
+        </View>
+        <TouchableOpacity onPress={onDismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Feather name="x" size={15} color={Colors.textMuted} />
+        </TouchableOpacity>
+      </View>
+    </Animated.View>
+  );
+}
+
+// ─── Main component ────────────────────────────────────────────────────────────
 
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
@@ -87,24 +105,23 @@ export default function CameraScreen() {
     capturedPhotoUri,
     setCapturedPhotoUri,
   } = useCameraContext();
-  const { addLayer } = useLayers();
   const { addScan, history } = useScanHistory();
 
   const [showAddLayer, setShowAddLayer] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isAutoScan, setIsAutoScan] = useState(false);
+  const [scanError, setScanError] = useState<{ message: string; detail?: string } | null>(null);
 
   const pulseRing = useRef(new Animated.Value(1)).current;
   const liveDot = useRef(new Animated.Value(1)).current;
   const cornerPulse = useRef(new Animated.Value(1)).current;
 
-  // Ref so the async loop can check the latest value without stale closure
   const isAutoScanRef = useRef(false);
-  // Resolves the current auto-dismiss wait when the user manually dismisses
   const autoResumeRef = useRef<(() => void) | null>(null);
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const isWeb = Platform.OS === "web";
+  const topPad = isWeb ? 67 : insets.top;
 
   // ─── Animations ─────────────────────────────────────────────────────────────
 
@@ -132,11 +149,26 @@ export default function CameraScreen() {
     return () => loop.stop();
   }, [isAutoScan]);
 
+  // ─── Error helper ────────────────────────────────────────────────────────────
+
+  const showError = useCallback((message: string, detail?: string) => {
+    setScanError({ message, detail });
+  }, []);
+
   // ─── Manual capture ──────────────────────────────────────────────────────────
 
   const doCapture = useCallback(async () => {
     if (isAnalyzing || isCapturing) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+
+    if (isWeb) {
+      showError(
+        "Camera unavailable in preview",
+        "Open LocalLens in Expo Go on iOS or Android for real AR scanning."
+      );
+      return;
+    }
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
     setIsCapturing(true);
 
     Animated.sequence([
@@ -145,53 +177,53 @@ export default function CameraScreen() {
     ]).start();
 
     try {
-      if (Platform.OS === "web") {
-        const mock = nextWebMock();
-        setCurrentAnalysis(mock);
-        await addScan(mock);
+      const photo = await cameraRef.current?.takePictureAsync({
+        base64: true,
+        quality: 0.55,
+      });
+
+      if (!photo?.base64) {
+        showError("Capture failed", "Could not read the camera frame. Try again.");
+        return;
+      }
+
+      setCapturedPhotoUri(photo.uri);
+      const result = await analyzeScene(photo.base64);
+
+      if (result) {
+        setCurrentAnalysis(result);
+        await addScan(result, photo.uri);
       } else {
-        const photo = await cameraRef.current?.takePictureAsync({
-          base64: true,
-          quality: 0.55,
-        });
-        if (photo?.base64) {
-          setCapturedPhotoUri(photo.uri);
-          const result = await analyzeScene(photo.base64);
-          if (result) {
-            setCurrentAnalysis(result);
-            await addScan(result, photo.uri);
-          } else {
-            const fallback: SceneAnalysis = {
-              title: "Anomaly in the Signal",
-              content: "The pattern recognition system flagged something here but couldn't classify it. Some objects exist in a documented grey zone — too strange for standard archives, too consistent to dismiss.",
-              type: "urban_legend",
-              confidence: 0.65,
-              tags: ["anomaly", "unclassified", "flagged"],
-            };
-            setCurrentAnalysis(fallback);
-            await addScan(fallback, photo.uri);
-          }
-        }
+        showError(
+          "Analysis failed",
+          "The AI couldn't classify this scene. Point at a clearer object and try again."
+        );
+        setCapturedPhotoUri(null);
       }
     } catch {
-      Alert.alert("Scan Failed", "Detection interrupted. Try again.");
+      showError("Scan interrupted", "Something went wrong capturing the frame.");
     } finally {
       setIsCapturing(false);
     }
-  }, [isAnalyzing, isCapturing, analyzeScene]);
+  }, [isAnalyzing, isCapturing, isWeb, analyzeScene, showError]);
 
   const handleCapture = useCallback(() => {
-    if (isAutoScan) {
-      // In live mode, manual tap forces an immediate scan
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
     doCapture();
-  }, [isAutoScan, doCapture]);
+  }, [doCapture]);
 
-  // ─── Auto-scan loop ──────────────────────────────────────────────────────────
+  // ─── Auto-scan loop (native only) ────────────────────────────────────────────
 
   useEffect(() => {
     if (!isAutoScan) return;
+
+    if (isWeb) {
+      showError(
+        "Live scan unavailable in preview",
+        "Scan the QR code with Expo Go on your phone to use live AR mode."
+      );
+      setIsAutoScan(false);
+      return;
+    }
 
     let cancelled = false;
     isAutoScanRef.current = true;
@@ -200,64 +232,48 @@ export default function CameraScreen() {
       await sleep(AUTO_INITIAL_DELAY_MS);
 
       while (!cancelled) {
-        if (Platform.OS === "web") {
+        try {
           setIsCapturing(true);
-          await sleep(1200); // simulate capture delay on web
+          const photo = await cameraRef.current?.takePictureAsync({
+            base64: true,
+            quality: 0.4,
+          });
           setIsCapturing(false);
 
-          const mock = nextWebMock();
-          setCurrentAnalysis(mock);
-          await addScan(mock);
-
-          // Wait AUTO_DISPLAY_MS for the overlay — can be cut short by manual dismiss
-          await new Promise<void>((resolve) => {
-            autoResumeRef.current = resolve;
-            setTimeout(resolve, AUTO_DISPLAY_MS);
-          });
-          autoResumeRef.current = null;
           if (cancelled) break;
 
-          setCurrentAnalysis(null);
-          await sleep(AUTO_PAUSE_MS);
-        } else {
-          try {
-            setIsCapturing(true);
-            const photo = await cameraRef.current?.takePictureAsync({
-              base64: true,
-              quality: 0.4, // lower quality = faster for live scanning
-            });
-            setIsCapturing(false);
-
-            if (cancelled) break;
-
-            if (photo?.base64) {
-              setCapturedPhotoUri(photo.uri);
-              const result = await analyzeScene(photo.base64);
-
-              if (cancelled) break;
-
-              if (result) {
-                setCurrentAnalysis(result);
-                await addScan(result, photo.uri);
-              }
-
-              // Wait for display + auto-dismiss (or manual dismiss)
-              await new Promise<void>((resolve) => {
-                autoResumeRef.current = resolve;
-                setTimeout(resolve, AUTO_DISPLAY_MS);
-              });
-              autoResumeRef.current = null;
-              if (cancelled) break;
-
-              setCurrentAnalysis(null);
-              setCapturedPhotoUri(null);
-              await sleep(AUTO_PAUSE_MS);
-            }
-          } catch {
-            setIsCapturing(false);
-            if (cancelled) break;
-            await sleep(3000); // back-off on error
+          if (!photo?.base64) {
+            await sleep(2000);
+            continue;
           }
+
+          setCapturedPhotoUri(photo.uri);
+          const result = await analyzeScene(photo.base64);
+
+          if (cancelled) break;
+
+          if (result) {
+            setCurrentAnalysis(result);
+            await addScan(result, photo.uri);
+
+            await new Promise<void>((resolve) => {
+              autoResumeRef.current = resolve;
+              setTimeout(resolve, AUTO_DISPLAY_MS);
+            });
+            autoResumeRef.current = null;
+            if (cancelled) break;
+
+            setCurrentAnalysis(null);
+            setCapturedPhotoUri(null);
+            await sleep(AUTO_PAUSE_MS);
+          } else {
+            // Analysis returned nothing — skip this cycle silently and retry
+            await sleep(3000);
+          }
+        } catch {
+          setIsCapturing(false);
+          if (cancelled) break;
+          await sleep(3000);
         }
       }
     };
@@ -267,7 +283,6 @@ export default function CameraScreen() {
     return () => {
       cancelled = true;
       isAutoScanRef.current = false;
-      // Resolve any pending wait so the loop exits cleanly
       autoResumeRef.current?.();
       autoResumeRef.current = null;
     };
@@ -279,9 +294,8 @@ export default function CameraScreen() {
     const next = !isAutoScan;
     Haptics.impactAsync(
       next ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light
-    );
+    ).catch(() => {});
     if (!next) {
-      // Stopping: clear state immediately
       setCurrentAnalysis(null);
       setCapturedPhotoUri(null);
       autoResumeRef.current?.();
@@ -294,13 +308,11 @@ export default function CameraScreen() {
   const handleDismiss = useCallback(() => {
     setCurrentAnalysis(null);
     setCapturedPhotoUri(null);
-    // In live mode, skipping display time → resume loop immediately
     autoResumeRef.current?.();
     autoResumeRef.current = null;
   }, []);
 
   const handleAutoDismiss = useCallback(() => {
-    // Fired by the countdown bar completing — let the loop continue naturally
     autoResumeRef.current?.();
     autoResumeRef.current = null;
   }, []);
@@ -312,7 +324,7 @@ export default function CameraScreen() {
 
   const handleShareAnalysis = useCallback(async () => {
     if (!currentAnalysis) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
       const typeLabel =
         currentAnalysis.type === "urban_legend" ? "Urban Legend" :
@@ -325,15 +337,11 @@ export default function CameraScreen() {
   }, [currentAnalysis]);
 
   const handleOpenHistory = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setShowHistory(true);
   }, []);
 
-  // ─── Permission screen ───────────────────────────────────────────────────────
-  // On web (Replit preview / browser), iframes can't request camera permissions,
-  // so we skip the permission gate entirely and use mock-scan mode.
-
-  const isWeb = Platform.OS === "web";
+  // ─── Permission screen (native only) ─────────────────────────────────────────
 
   if (!isWeb) {
     if (!permission) {
@@ -373,8 +381,8 @@ export default function CameraScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Camera / fallback background */}
-      {Platform.OS !== "web" ? (
+      {/* Camera feed (native) / gradient stand-in (web) */}
+      {!isWeb ? (
         <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
       ) : (
         <LinearGradient
@@ -390,11 +398,31 @@ export default function CameraScreen() {
         pointerEvents="none"
       />
 
-      {/* Live-mode scanning border — animated neon frame */}
+      {/* Web notice bar */}
+      {isWeb && (
+        <View style={[styles.webNotice, { top: topPad + 60 }]} pointerEvents="none">
+          <Feather name="smartphone" size={11} color={Colors.warnAmber} />
+          <Text style={styles.webNoticeText}>
+            Real AR scanning requires Expo Go on iOS or Android
+          </Text>
+        </View>
+      )}
+
+      {/* Live-mode border pulse */}
       {isAutoScan && (
         <Animated.View
           style={[styles.liveScanBorder, { opacity: cornerPulse, borderColor: Colors.neonGreen + "60" }]}
           pointerEvents="none"
+        />
+      )}
+
+      {/* Error banner */}
+      {scanError && (
+        <ScanErrorBanner
+          message={scanError.message}
+          detail={scanError.detail}
+          onDismiss={() => setScanError(null)}
+          topOffset={topPad + 72}
         />
       )}
 
@@ -405,8 +433,6 @@ export default function CameraScreen() {
           <Text style={styles.logoText}>LocalLens</Text>
           <View style={[styles.logoDot, { backgroundColor: Colors.neonGreen }]} />
         </View>
-
-        {/* LIVE badge or tagline */}
         {isAutoScan ? (
           <View style={styles.liveBadge}>
             <Animated.View style={[styles.liveDot, { opacity: liveDot }]} />
@@ -420,7 +446,7 @@ export default function CameraScreen() {
         )}
       </View>
 
-      {/* History button — top right */}
+      {/* History button */}
       <TouchableOpacity
         style={[styles.historyBtn, { top: topPad + 12 }]}
         onPress={handleOpenHistory}
@@ -434,50 +460,23 @@ export default function CameraScreen() {
         )}
       </TouchableOpacity>
 
-      {/* Viewfinder scan guide */}
+      {/* Viewfinder */}
       {showGuide && (
         <View style={styles.scanGuide} pointerEvents="none">
           <Animated.View
-            style={[
-              styles.scanCorner,
-              {
-                borderColor: isAutoScan ? Colors.neonGreen : Colors.neonGreen,
-                opacity: isAutoScan ? cornerPulse : 1,
-              },
-            ]}
+            style={[styles.scanCorner, { opacity: isAutoScan ? cornerPulse : 1 }]}
           />
           <Animated.View
-            style={[
-              styles.scanCorner,
-              styles.scanCornerTR,
-              {
-                borderColor: isAutoScan ? Colors.neonGreen : Colors.neonGreen,
-                opacity: isAutoScan ? cornerPulse : 1,
-              },
-            ]}
+            style={[styles.scanCorner, styles.scanCornerTR, { opacity: isAutoScan ? cornerPulse : 1 }]}
           />
           <Animated.View
-            style={[
-              styles.scanCorner,
-              styles.scanCornerBL,
-              {
-                borderColor: isAutoScan ? Colors.neonGreen : Colors.neonGreen,
-                opacity: isAutoScan ? cornerPulse : 1,
-              },
-            ]}
+            style={[styles.scanCorner, styles.scanCornerBL, { opacity: isAutoScan ? cornerPulse : 1 }]}
           />
           <Animated.View
-            style={[
-              styles.scanCorner,
-              styles.scanCornerBR,
-              {
-                borderColor: isAutoScan ? Colors.neonGreen : Colors.neonGreen,
-                opacity: isAutoScan ? cornerPulse : 1,
-              },
-            ]}
+            style={[styles.scanCorner, styles.scanCornerBR, { opacity: isAutoScan ? cornerPulse : 1 }]}
           />
-          <Text style={[styles.scanHint, isAutoScan && { color: Colors.neonGreen + "CC" }]}>
-            {isAutoScan ? "live scanning active" : "aim at any object"}
+          <Text style={[styles.scanHint, isAutoScan && styles.scanHintLive]}>
+            {isAutoScan ? "live scanning active" : isWeb ? "device camera required" : "aim at any object"}
           </Text>
         </View>
       )}
@@ -497,10 +496,9 @@ export default function CameraScreen() {
       <View
         style={[
           styles.bottomBar,
-          { paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0) + 16 },
+          { paddingBottom: insets.bottom + (isWeb ? 34 : 0) + 16 },
         ]}
       >
-        {/* Gallery */}
         <TouchableOpacity
           style={styles.sideBtn}
           onPress={() => router.push("/(tabs)/gallery")}
@@ -509,16 +507,13 @@ export default function CameraScreen() {
           <Feather name="layers" size={21} color={Colors.textSecondary} />
         </TouchableOpacity>
 
-        {/* Main scan button */}
         <View style={styles.captureBtnWrapper}>
           <Animated.View
             style={[
               styles.captureBtnRingOuter,
               {
                 transform: [{ scale: pulseRing }],
-                borderColor: isAutoScan
-                  ? Colors.neonGreen + "60"
-                  : Colors.eerieViolet + "50",
+                borderColor: isAutoScan ? Colors.neonGreen + "60" : Colors.eerieViolet + "50",
               },
             ]}
           />
@@ -549,12 +544,8 @@ export default function CameraScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Live toggle */}
         <TouchableOpacity
-          style={[
-            styles.sideBtn,
-            isAutoScan && styles.sideBtnActive,
-          ]}
+          style={[styles.sideBtn, isAutoScan && styles.sideBtnActive]}
           onPress={toggleAutoScan}
           activeOpacity={0.8}
         >
@@ -607,11 +598,62 @@ const styles = StyleSheet.create({
   permissionBtnGradient: { padding: 17, alignItems: "center" },
   permissionBtnText: { color: Colors.white, fontSize: 16, fontWeight: "700", letterSpacing: 0.5 },
 
+  errorBanner: {
+    position: "absolute",
+    left: 14,
+    right: 14,
+    zIndex: 50,
+  },
+  errorBannerInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "rgba(10,4,20,0.96)",
+    borderWidth: 1,
+    borderColor: Colors.warnAmber + "50",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    shadowColor: Colors.warnAmber,
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  errorIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: Colors.warnAmber + "18",
+    borderWidth: 1,
+    borderColor: Colors.warnAmber + "40",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorText: { flex: 1 },
+  errorTitle: { color: Colors.warnAmber, fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
+  errorDetail: { color: Colors.textMuted, fontSize: 11, marginTop: 2, lineHeight: 15 },
+
+  webNotice: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 5,
+    zIndex: 5,
+  },
+  webNoticeText: {
+    color: Colors.warnAmber + "99",
+    fontSize: 10,
+    fontWeight: "500",
+    letterSpacing: 0.3,
+  },
+
   liveScanBorder: {
     position: "absolute",
     top: 0, left: 0, right: 0, bottom: 0,
     borderWidth: 2,
-    borderRadius: 0,
   },
 
   topBar: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 10 },
@@ -628,7 +670,6 @@ const styles = StyleSheet.create({
     borderRadius: 8, borderWidth: 1, borderColor: Colors.eerieViolet + "30",
   },
   taglineText: { color: Colors.textSecondary, fontSize: 11, fontWeight: "500", letterSpacing: 0.4 },
-
   liveBadge: {
     flexDirection: "row", alignItems: "center", gap: 6,
     backgroundColor: "rgba(0,255,136,0.1)",
@@ -640,9 +681,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.neonGreen,
     shadowColor: Colors.neonGreen, shadowOpacity: 1, shadowRadius: 6,
   },
-  liveBadgeText: {
-    color: Colors.neonGreen, fontSize: 11, fontWeight: "800", letterSpacing: 2,
-  },
+  liveBadgeText: { color: Colors.neonGreen, fontSize: 11, fontWeight: "800", letterSpacing: 2 },
 
   historyBtn: {
     position: "absolute", right: 16,
@@ -676,6 +715,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 0, borderLeftWidth: 0, borderBottomWidth: 2.5, borderRightWidth: 2.5,
   },
   scanHint: { color: Colors.neonGreen + "88", fontSize: 10, letterSpacing: 2, fontWeight: "500", marginBottom: 4 },
+  scanHintLive: { color: Colors.neonGreen + "CC" },
 
   bottomBar: {
     position: "absolute", bottom: 0, left: 0, right: 0,
@@ -703,6 +743,6 @@ const styles = StyleSheet.create({
   captureBtnRingOuter: {
     position: "absolute",
     width: 88, height: 88, borderRadius: 44,
-    borderWidth: 1.5, borderColor: Colors.eerieViolet + "50",
+    borderWidth: 1.5,
   },
 });

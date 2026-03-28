@@ -93,20 +93,34 @@ function parseAnalysisJSON(raw: string): {
   type: "hack" | "urban_legend" | "scary";
   confidence: number;
   tags: string[];
-} {
+} | null {
   try {
     const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("No JSON found");
-    return JSON.parse(jsonMatch[0]);
-  } catch {
-    return {
-      title: "Anomaly Detected",
-      content:
-        "The pattern recognition algorithms hit something they weren't designed to handle. Whatever this is, it doesn't fit the standard classification matrix. Some objects exist outside the documented taxonomy of known things — and the reports that mention them tend to get quietly archived.",
-      type: "urban_legend",
-      confidence: 0.72,
-      tags: ["anomaly", "unclassified", "unknown"],
+    if (!jsonMatch) return null;
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      title?: unknown;
+      content?: unknown;
+      type?: unknown;
+      confidence?: unknown;
+      tags?: unknown;
     };
+    // Require the essential fields to be present and non-empty
+    if (
+      typeof parsed.title !== "string" || !parsed.title.trim() ||
+      typeof parsed.content !== "string" || !parsed.content.trim() ||
+      !["hack", "urban_legend", "scary"].includes(parsed.type as string)
+    ) {
+      return null;
+    }
+    return parsed as {
+      title: string;
+      content: string;
+      type: "hack" | "urban_legend" | "scary";
+      confidence: number;
+      tags: string[];
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -180,6 +194,12 @@ router.post("/locallens/analyze", async (req, res) => {
 
     const raw = completion.choices[0]?.message?.content ?? "";
     const parsed = parseAnalysisJSON(raw);
+
+    if (!parsed) {
+      req.log.warn({ raw: raw.slice(0, 200) }, "AI returned unparseable or invalid analysis JSON");
+      res.status(422).json({ error: "Analysis returned an unreadable response — try again." });
+      return;
+    }
 
     res.json({
       ...parsed,
