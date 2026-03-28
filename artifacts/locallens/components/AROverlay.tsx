@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from "react";
 import {
   Animated,
   Dimensions,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,6 +23,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors } from "@/constants/colors";
 import type { SceneAnalysis } from "@/context/CameraContext";
+
+// Native driver not available in web builds — fall back to JS-based animations
+const NDV = Platform.OS !== "web";
 
 const { width } = Dimensions.get("window");
 
@@ -168,20 +172,20 @@ export function AROverlay({
 
     loops.push(Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.2, duration: 500, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.95, duration: 500, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1.2, duration: 500, useNativeDriver: NDV }),
+        Animated.timing(pulseAnim, { toValue: 0.95, duration: 500, useNativeDriver: NDV }),
       ])
     ));
     loops.push(Animated.loop(
-      Animated.timing(scanLineAnim, { toValue: 1, duration: 1400, useNativeDriver: true })
+      Animated.timing(scanLineAnim, { toValue: 1, duration: 1400, useNativeDriver: NDV })
     ));
     loops.push(Animated.loop(
       Animated.sequence([
-        Animated.timing(glitchAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
-        Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: true }),
+        Animated.timing(glitchAnim, { toValue: 1, duration: 80, useNativeDriver: NDV }),
+        Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: NDV }),
         Animated.delay(600),
-        Animated.timing(glitchAnim, { toValue: 1, duration: 60, useNativeDriver: true }),
-        Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: true }),
+        Animated.timing(glitchAnim, { toValue: 1, duration: 60, useNativeDriver: NDV }),
+        Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: NDV }),
         Animated.delay(900),
       ])
     ));
@@ -191,14 +195,14 @@ export function AROverlay({
         Animated.sequence([
           Animated.delay(i * 160),
           Animated.parallel([
-            Animated.timing(p.opacity, { toValue: 1, duration: 250, useNativeDriver: true }),
-            Animated.timing(p.y, { toValue: -(20 + Math.random() * 60), duration: 900, useNativeDriver: true }),
-            Animated.timing(p.x, { toValue: (Math.random() - 0.5) * 80, duration: 900, useNativeDriver: true }),
+            Animated.timing(p.opacity, { toValue: 1, duration: 250, useNativeDriver: NDV }),
+            Animated.timing(p.y, { toValue: -(20 + Math.random() * 60), duration: 900, useNativeDriver: NDV }),
+            Animated.timing(p.x, { toValue: (Math.random() - 0.5) * 80, duration: 900, useNativeDriver: NDV }),
           ]),
-          Animated.timing(p.opacity, { toValue: 0, duration: 250, useNativeDriver: true }),
+          Animated.timing(p.opacity, { toValue: 0, duration: 250, useNativeDriver: NDV }),
           Animated.parallel([
-            Animated.timing(p.y, { toValue: 0, duration: 0, useNativeDriver: true }),
-            Animated.timing(p.x, { toValue: 0, duration: 0, useNativeDriver: true }),
+            Animated.timing(p.y, { toValue: 0, duration: 0, useNativeDriver: NDV }),
+            Animated.timing(p.x, { toValue: 0, duration: 0, useNativeDriver: NDV }),
           ]),
         ])
       ));
@@ -212,8 +216,8 @@ export function AROverlay({
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(iconPulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
-        Animated.timing(iconPulseAnim, { toValue: 0.6, duration: 1500, useNativeDriver: true }),
+        Animated.timing(iconPulseAnim, { toValue: 1, duration: 1500, useNativeDriver: NDV }),
+        Animated.timing(iconPulseAnim, { toValue: 0.6, duration: 1500, useNativeDriver: NDV }),
       ])
     );
     loop.start();
@@ -233,13 +237,13 @@ export function AROverlay({
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
       Animated.parallel([
-        Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-        Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 8, useNativeDriver: true }),
+        Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: NDV }),
+        Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 8, useNativeDriver: NDV }),
       ]).start();
     } else {
       Animated.parallel([
-        Animated.timing(fadeAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
-        Animated.timing(slideAnim, { toValue: 60, duration: 300, useNativeDriver: true }),
+        Animated.timing(fadeAnim, { toValue: 0, duration: 300, useNativeDriver: NDV }),
+        Animated.timing(slideAnim, { toValue: 60, duration: 300, useNativeDriver: NDV }),
       ]).start();
     }
   }, [analysis]);

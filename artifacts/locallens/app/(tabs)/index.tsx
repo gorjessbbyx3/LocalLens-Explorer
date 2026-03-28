@@ -26,6 +26,9 @@ import type { SceneAnalysis } from "@/context/CameraContext";
 import { useLayers } from "@/context/LayersContext";
 import { useScanHistory } from "@/context/ScanHistoryContext";
 
+// Web builds don't have the native animation module — fall back to JS
+const NDV = Platform.OS !== "web";
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /** How long to display a result before auto-dismissing in live mode (ms) */
@@ -108,8 +111,8 @@ export default function CameraScreen() {
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(liveDot, { toValue: 0.25, duration: 600, useNativeDriver: true }),
-        Animated.timing(liveDot, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(liveDot, { toValue: 0.25, duration: 600, useNativeDriver: NDV }),
+        Animated.timing(liveDot, { toValue: 1, duration: 600, useNativeDriver: NDV }),
       ])
     );
     if (isAutoScan) loop.start();
@@ -120,8 +123,8 @@ export default function CameraScreen() {
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(cornerPulse, { toValue: 0.4, duration: 800, useNativeDriver: true }),
-        Animated.timing(cornerPulse, { toValue: 1, duration: 800, useNativeDriver: true }),
+        Animated.timing(cornerPulse, { toValue: 0.4, duration: 800, useNativeDriver: NDV }),
+        Animated.timing(cornerPulse, { toValue: 1, duration: 800, useNativeDriver: NDV }),
       ])
     );
     if (isAutoScan) loop.start();
@@ -137,8 +140,8 @@ export default function CameraScreen() {
     setIsCapturing(true);
 
     Animated.sequence([
-      Animated.timing(pulseRing, { toValue: 1.35, duration: 120, useNativeDriver: true }),
-      Animated.timing(pulseRing, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.timing(pulseRing, { toValue: 1.35, duration: 120, useNativeDriver: NDV }),
+      Animated.timing(pulseRing, { toValue: 1, duration: 200, useNativeDriver: NDV }),
     ]).start();
 
     try {
@@ -327,35 +330,41 @@ export default function CameraScreen() {
   }, []);
 
   // ─── Permission screen ───────────────────────────────────────────────────────
+  // On web (Replit preview / browser), iframes can't request camera permissions,
+  // so we skip the permission gate entirely and use mock-scan mode.
 
-  if (!permission) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={Colors.eerieViolet} />
-      </View>
-    );
-  }
+  const isWeb = Platform.OS === "web";
 
-  if (!permission.granted) {
-    return (
-      <View style={styles.permissionContainer}>
-        <LinearGradient colors={[Colors.background, Colors.ocean]} style={StyleSheet.absoluteFill} />
-        <View style={[styles.permissionContent, { paddingTop: topPad + 40 }]}>
-          <View style={styles.permissionIcon}>
-            <Feather name="eye" size={44} color={Colors.eerieViolet} />
-          </View>
-          <Text style={styles.permissionTitle}>Enable Detection</Text>
-          <Text style={styles.permissionSubtitle}>
-            LocalLens needs your camera to scan objects and surfaces for hidden urban legends, creepy reports, and secret object hacks.
-          </Text>
-          <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission} activeOpacity={0.85}>
-            <LinearGradient colors={[Colors.eerieViolet, Colors.violet]} style={styles.permissionBtnGradient}>
-              <Text style={styles.permissionBtnText}>Activate Scanner</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+  if (!isWeb) {
+    if (!permission) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator color={Colors.eerieViolet} />
         </View>
-      </View>
-    );
+      );
+    }
+
+    if (!permission.granted) {
+      return (
+        <View style={styles.permissionContainer}>
+          <LinearGradient colors={[Colors.background, Colors.ocean]} style={StyleSheet.absoluteFill} />
+          <View style={[styles.permissionContent, { paddingTop: topPad + 40 }]}>
+            <View style={styles.permissionIcon}>
+              <Feather name="eye" size={44} color={Colors.eerieViolet} />
+            </View>
+            <Text style={styles.permissionTitle}>Enable Detection</Text>
+            <Text style={styles.permissionSubtitle}>
+              LocalLens needs your camera to scan objects and surfaces for hidden urban legends, creepy reports, and secret object hacks.
+            </Text>
+            <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission} activeOpacity={0.85}>
+              <LinearGradient colors={[Colors.eerieViolet, Colors.violet]} style={styles.permissionBtnGradient}>
+                <Text style={styles.permissionBtnText}>Activate Scanner</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
   }
 
   // ─── Main camera UI ──────────────────────────────────────────────────────────
