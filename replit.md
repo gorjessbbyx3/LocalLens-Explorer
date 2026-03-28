@@ -55,63 +55,86 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request/response validation.
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing (10mb limit for image payloads), routes at `/api`
+- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing (10mb limit), routes at `/api`
 - Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/locallens.ts` handles AI scene analysis
-- Depends on: `@workspace/db`, `@workspace/api-zod`, `@workspace/integrations-openai-ai-server`
+- Utils: `src/utils/webResearch.ts` — Wikipedia + DuckDuckGo research with 10-minute in-memory cache
 
-Key API endpoint:
-- `POST /api/locallens/analyze` — accepts base64 image, returns Hawaiian legend/fact/story via GPT-4o vision
+Key API endpoints:
+- `POST /api/locallens/analyze` — three-phase pipeline: GPT vision object ID → Wikipedia/DDG research → grounded GPT generation
+- `POST /api/locallens/research` — on-demand web research for a topic string
+- `GET /api/locallens/skills` — skills manifest describing all available AI capabilities
 
 ### `artifacts/locallens` (`@workspace/locallens`)
 
-LocalLens AR Explorer — mobile app built with Expo/React Native.
+LocalLens — urban legend detector + creative object hacker mobile app (Expo/React Native).
 
-**Screens:**
-- `app/(tabs)/index.tsx` — Camera screen with AR overlay, scan button, real-time analysis
-- `app/(tabs)/gallery.tsx` — Discoveries gallery with filtering (All/Legends/Facts/Mine)
+**App:**
+- `app/(tabs)/index.tsx` — Camera scanner screen with AR overlay, scan button, history button
+- `app/(tabs)/gallery.tsx` — Discoveries gallery with type filtering
+- `app/_layout.tsx` — Root layout with ScanHistoryProvider
 
 **Context:**
-- `context/LayersContext.tsx` — AR layers state management with AsyncStorage persistence + Hawaii seed data
-- `context/CameraContext.tsx` — Camera capture and scene analysis state
+- `context/LayersContext.tsx` — AR layers state (AsyncStorage, `@locallens_layers_v2`)
+- `context/CameraContext.tsx` — Camera capture + AI analysis state
+- `context/ScanHistoryContext.tsx` — Scan history (AsyncStorage, max 30, `@locallens_scan_history_v2`)
 
 **Components:**
-- `components/AROverlay.tsx` — AR-style floating overlay with animations and particle effects
-- `components/LayerCard.tsx` — Discovery card for gallery view
-- `components/AddLayerSheet.tsx` — Modal for creating user AR layers
+- `components/AROverlay.tsx` — Illustrated Elements design: SVG icons (EyeIcon/TriangleIcon/GearIcon via react-native-svg), type-specific haptics, gradient glow bar, diamond ◆ tags, icon pulse animation
+- `components/ScanHistorySheet.tsx` — History modal with type pills + time-ago; tapping entry reopens that analysis
+- `components/LayerCard.tsx` — Discovery card for gallery
+- `components/AddLayerSheet.tsx` — Create user AR layer modal
 - `components/LayerDetailModal.tsx` — Full detail view for a layer
 
-**Colors:** `constants/colors.ts` — Hawaiian tropical palette (ocean blues, sunset oranges, palm greens)
+**Colors** (`constants/colors.ts`): background `#080010`, eerieViolet `#A78BFA`, neonGreen `#00FF88`, bloodRed `#FF3B30`, violet `#7C3AED`
+
+**Detection types**: `"hack" | "urban_legend" | "scary" | "user"`
+
+**Haptics per type:**
+- `scary` → notificationError + delayed heavy impact double-pulse
+- `hack` → heavy + delayed medium
+- `urban_legend` → notificationSuccess
 
 ### `lib/integrations-openai-ai-server` (`@workspace/integrations-openai-ai-server`)
 
-Server-side OpenAI integration using Replit AI Integrations proxy. Exports `openai` client, `generateImageBuffer`, `batchProcess`.
+Server-side OpenAI integration via Replit AI Integrations proxy. Exports `openai` client.
 
 ### `lib/db` (`@workspace/db`)
 
-Database layer using Drizzle ORM with PostgreSQL. (Currently no custom tables — using AsyncStorage in mobile app for persistence.)
+Drizzle ORM + PostgreSQL. (Mobile app uses AsyncStorage for persistence.)
 
-## AI Integration
+## AI & Web Research Pipeline
 
-Uses **Replit AI Integrations** for OpenAI access (no user API key needed, billed to Replit credits).
+Three-phase analysis pipeline in `POST /api/locallens/analyze`:
+1. **Identify** — `gpt-4o-mini` vision call: identifies the primary object name from the image (fast, cheap)
+2. **Research** — parallel Wikipedia `action=query` + DuckDuckGo Instant Answers for that object (cached 10 min, proper User-Agent)
+3. **Generate** — `gpt-5.2` vision call with real web context injected into system prompt for factually grounded output
 
-- `AI_INTEGRATIONS_OPENAI_BASE_URL` — auto-configured by Replit
-- `AI_INTEGRATIONS_OPENAI_API_KEY` — auto-configured by Replit
-- Model: `gpt-5.2` with vision for scene analysis
-- System prompt: Hawaiian legends and culture focused
+Web research sources (all free, no API keys):
+- **Wikipedia API** `action=opensearch` → `action=query&prop=extracts` (with `User-Agent` header per Wikipedia policy)
+- **DuckDuckGo Instant Answers** `format=json`
 
 ## Features
 
-- Full-screen camera view (real device on iOS/Android, simulated on web)
-- AI multimodal scene analysis with Hawaiian legend/fact/story generation
-- AR-style overlay with animated particles, glowing scan ring
-- User-created AR layers with GPS anchoring and photo attachment
-- Gallery with filtering (All/Legends/Facts/Mine)
-- Community discovery feed with 5 Hawaii seed layers
-- Like/share functionality
-- Persistent storage via AsyncStorage
+- Full-screen camera AR scanner
+- Three-phase AI + web research pipeline (identify → crawl → generate)
+- Type-specific haptics (scary/hack/urban_legend)
+- Illustrated SVG overlay cards (react-native-svg, per-type icons)
+- Scan history (AsyncStorage, max 30, reopenable)
+- Discoveries gallery with type filtering
+- User-created AR layers
+- Share functionality with LocalLens tagline
+- Skills manifest endpoint (`GET /api/locallens/skills`)
+- On-demand web research endpoint (`POST /api/locallens/research`)
+
+## Canvas Mockups (mockup-sandbox)
+
+Three AR overlay design variants on canvas:
+- **MinimalistText** — terminal/classified style
+- **GlowParticles** — animated neon particles with scanning phase
+- **Illustrated Elements** (graduated to app) — SVG icons, dot grid, corner brackets, rotating ring
 
 ## Production migrations
 
