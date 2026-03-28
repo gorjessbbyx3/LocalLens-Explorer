@@ -61,9 +61,12 @@ export default function GalleryScreen() {
         <View style={styles.headerContent}>
           <View>
             <Text style={styles.headerTitle}>Discoveries</Text>
-            <Text style={styles.headerSubtitle}>
-              {filteredLayers.length} layers detected worldwide
-            </Text>
+            <View style={styles.subtitleRow}>
+              <View style={styles.liveDot} />
+              <Text style={styles.headerSubtitle}>
+                {communityLayers.length.toLocaleString()} layers detected worldwide
+              </Text>
+            </View>
           </View>
           <TouchableOpacity
             style={styles.addBtn}
@@ -174,10 +177,24 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.5,
   },
+  subtitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.neonGreen,
+    shadowColor: Colors.neonGreen,
+    shadowOpacity: 1,
+    shadowRadius: 4,
+  },
   headerSubtitle: {
     color: Colors.textSecondary,
     fontSize: 12,
-    marginTop: 3,
     letterSpacing: 0.2,
   },
   addBtn: {

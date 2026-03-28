@@ -1,9 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React from "react";
+import React, { useState } from "react";
 import {
-  Alert,
   FlatList,
   Modal,
   Platform,
@@ -42,28 +41,54 @@ function timeAgo(ts: number): string {
 
 export function ScanHistorySheet({ visible, onClose, onSelectScan }: Props) {
   const insets = useSafeAreaInsets();
-  const { history, clearHistory } = useScanHistory();
+  const { history, deleteScan, clearHistory } = useScanHistory();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const handleClear = () => {
-    Alert.alert("Clear History", "Remove all past scans?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Clear All",
-        style: "destructive",
-        onPress: () => {
-          clearHistory();
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        },
-      },
-    ]);
+  const handleClearPress = () => {
+    if (history.length === 0) return;
+    if (confirmClear) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      clearHistory();
+      setConfirmClear(false);
+    } else {
+      setConfirmClear(true);
+      setTimeout(() => setConfirmClear(false), 3500);
+    }
+  };
+
+  const handleDeleteItem = (id: string) => {
+    if (deletingId === id) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      deleteScan(id);
+      setDeletingId(null);
+    } else {
+      setDeletingId(id);
+      setTimeout(() => setDeletingId((curr) => (curr === id ? null : curr)), 3000);
+    }
+  };
+
+  const handleClose = () => {
+    setConfirmClear(false);
+    setDeletingId(null);
+    onClose();
   };
 
   const renderItem = ({ item }: { item: ScanRecord }) => {
     const cfg = TYPE_CONFIG[item.analysis.type] ?? TYPE_CONFIG.urban_legend;
+    const isDeleting = deletingId === item.id;
+
     return (
       <TouchableOpacity
-        style={styles.scanItem}
-        onPress={() => { onSelectScan?.(item); onClose(); }}
+        style={[styles.scanItem, isDeleting && styles.scanItemDeleting]}
+        onPress={() => {
+          if (isDeleting) {
+            setDeletingId(null);
+            return;
+          }
+          onSelectScan?.(item);
+          handleClose();
+        }}
         activeOpacity={0.8}
       >
         <View style={[styles.scanItemLeft, { borderColor: cfg.color + "40" }]}>
@@ -80,12 +105,25 @@ export function ScanHistorySheet({ visible, onClose, onSelectScan }: Props) {
           <Text style={styles.scanTitle} numberOfLines={1}>{item.analysis.title}</Text>
           <Text style={styles.scanPreview} numberOfLines={2}>{item.analysis.content}</Text>
         </View>
+        <TouchableOpacity
+          style={[styles.deleteItemBtn, isDeleting && styles.deleteItemBtnActive]}
+          onPress={() => handleDeleteItem(item.id)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          {isDeleting ? (
+            <View style={styles.confirmDeleteInner}>
+              <Feather name="check" size={13} color={Colors.bloodRed} />
+            </View>
+          ) : (
+            <Feather name="trash-2" size={14} color={Colors.textMuted} />
+          )}
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={[styles.container, { paddingTop: Platform.OS === "web" ? 67 : 0 }]}>
         <LinearGradient
           colors={[Colors.eerieViolet + "20", Colors.background]}
@@ -94,21 +132,46 @@ export function ScanHistorySheet({ visible, onClose, onSelectScan }: Props) {
         />
 
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.headerBtn}>
+          <TouchableOpacity onPress={handleClose} style={styles.headerBtn}>
             <Feather name="x" size={21} color={Colors.textSecondary} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
             <Feather name="clock" size={15} color={Colors.eerieViolet} />
             <Text style={styles.headerTitle}>Scan History</Text>
+            {history.length > 0 && (
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>{history.length}</Text>
+              </View>
+            )}
           </View>
           {history.length > 0 ? (
-            <TouchableOpacity onPress={handleClear} style={styles.headerBtn}>
-              <Feather name="trash-2" size={17} color={Colors.bloodRed} />
+            <TouchableOpacity
+              onPress={handleClearPress}
+              style={[styles.headerBtn, confirmClear && styles.headerBtnConfirm]}
+            >
+              {confirmClear ? (
+                <Text style={styles.confirmText}>Clear?</Text>
+              ) : (
+                <Feather name="trash-2" size={17} color={Colors.bloodRed} />
+              )}
             </TouchableOpacity>
           ) : (
             <View style={styles.headerBtn} />
           )}
         </View>
+
+        {deletingId && (
+          <View style={styles.deleteTip}>
+            <Feather name="info" size={11} color={Colors.warnAmber} />
+            <Text style={styles.deleteTipText}>Tap ✓ again to confirm delete</Text>
+          </View>
+        )}
+
+        {confirmClear && (
+          <View style={styles.clearBanner}>
+            <Text style={styles.clearBannerText}>Tap "Clear?" again to remove all {history.length} scans</Text>
+          </View>
+        )}
 
         {history.length === 0 ? (
           <View style={styles.emptyState}>
@@ -139,10 +202,7 @@ export function ScanHistorySheet({ visible, onClose, onSelectScan }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
+  container: { flex: 1, backgroundColor: Colors.background },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -153,25 +213,49 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.border,
   },
   headerBtn: {
-    width: 40,
+    width: 48,
     height: 40,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 8,
   },
-  headerTitleWrap: {
+  headerBtnConfirm: {
+    backgroundColor: Colors.bloodRed + "15",
+    borderWidth: 1,
+    borderColor: Colors.bloodRed + "40",
+  },
+  confirmText: { color: Colors.bloodRed, fontSize: 12, fontWeight: "800", letterSpacing: 0.5 },
+  headerTitleWrap: { flexDirection: "row", alignItems: "center", gap: 7 },
+  headerTitle: { color: Colors.text, fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },
+  countBadge: {
+    backgroundColor: Colors.eerieViolet + "25",
+    borderWidth: 1,
+    borderColor: Colors.eerieViolet + "40",
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  countBadgeText: { color: Colors.eerieViolet, fontSize: 10, fontWeight: "800" },
+  deleteTip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
+    gap: 6,
+    backgroundColor: Colors.warnAmber + "10",
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.warnAmber + "25",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  headerTitle: {
-    color: Colors.text,
-    fontSize: 17,
-    fontWeight: "700",
-    letterSpacing: -0.2,
+  deleteTipText: { color: Colors.warnAmber + "CC", fontSize: 11 },
+  clearBanner: {
+    backgroundColor: Colors.bloodRed + "10",
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.bloodRed + "25",
+    paddingHorizontal: 16,
+    paddingVertical: 9,
   },
-  list: {
-    padding: 16,
-  },
+  clearBannerText: { color: Colors.bloodRed + "CC", fontSize: 12, fontWeight: "500" },
+  list: { padding: 16 },
   scanItem: {
     flexDirection: "row",
     backgroundColor: Colors.surface,
@@ -179,11 +263,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: Colors.border,
+    alignItems: "stretch",
   },
-  scanItemLeft: {
-    width: 4,
-    borderRightWidth: 1,
+  scanItemDeleting: {
+    borderColor: Colors.bloodRed + "50",
+    backgroundColor: Colors.bloodRed + "08",
   },
+  scanItemLeft: { width: 4, borderRightWidth: 1 },
   typeDot: {
     position: "absolute",
     top: "50%",
@@ -193,10 +279,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     marginTop: -4,
   },
-  scanItemBody: {
-    flex: 1,
-    padding: 12,
-  },
+  scanItemBody: { flex: 1, padding: 12 },
   scanItemHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -212,30 +295,32 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
   },
-  typePillText: {
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.2,
+  typePillText: { fontSize: 9, fontWeight: "800", letterSpacing: 1.2 },
+  timeText: { color: Colors.textMuted, fontSize: 10 },
+  scanTitle: { color: Colors.text, fontSize: 13, fontWeight: "700", marginBottom: 3, letterSpacing: -0.1 },
+  scanPreview: { color: Colors.textSecondary, fontSize: 11.5, lineHeight: 17 },
+  deleteItemBtn: {
+    width: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderLeftWidth: 1,
+    borderLeftColor: Colors.border,
   },
-  timeText: {
-    color: Colors.textMuted,
-    fontSize: 10,
+  deleteItemBtnActive: {
+    backgroundColor: Colors.bloodRed + "10",
+    borderLeftColor: Colors.bloodRed + "30",
   },
-  scanTitle: {
-    color: Colors.text,
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: 3,
-    letterSpacing: -0.1,
+  confirmDeleteInner: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Colors.bloodRed + "20",
+    borderWidth: 1,
+    borderColor: Colors.bloodRed + "60",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  scanPreview: {
-    color: Colors.textSecondary,
-    fontSize: 11.5,
-    lineHeight: 17,
-  },
-  separator: {
-    height: 8,
-  },
+  separator: { height: 8 },
   emptyState: {
     flex: 1,
     alignItems: "center",
@@ -253,15 +338,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyTitle: {
-    color: Colors.text,
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  emptySubtitle: {
-    color: Colors.textMuted,
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 20,
-  },
+  emptyTitle: { color: Colors.text, fontSize: 17, fontWeight: "700" },
+  emptySubtitle: { color: Colors.textMuted, fontSize: 13, textAlign: "center", lineHeight: 20 },
 });

@@ -12,6 +12,7 @@ export interface ScanRecord {
 interface ScanHistoryContextValue {
   history: ScanRecord[];
   addScan: (analysis: SceneAnalysis, photoUri?: string) => Promise<void>;
+  deleteScan: (id: string) => Promise<void>;
   clearHistory: () => Promise<void>;
 }
 
@@ -27,27 +28,52 @@ export function ScanHistoryProvider({ children }: { children: React.ReactNode })
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
       if (raw) {
         try {
-          setHistory(JSON.parse(raw));
+          const parsed = JSON.parse(raw) as ScanRecord[];
+          // Filter out any old mock/seed entries that may have been persisted
+          const real = parsed.filter(
+            (r) =>
+              r.id?.startsWith("scan_") &&
+              r.analysis?.title &&
+              r.analysis?.content &&
+              r.analysis?.content.length > 30
+          );
+          setHistory(real);
+          if (real.length !== parsed.length) {
+            AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(real));
+          }
         } catch {}
       }
     });
   }, []);
 
-  const save = async (records: ScanRecord[]) => {
+  const persist = async (records: ScanRecord[]) => {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   };
 
-  const addScan = useCallback(async (analysis: SceneAnalysis, photoUri?: string) => {
-    const record: ScanRecord = {
-      id: `scan_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      analysis,
-      scannedAt: Date.now(),
-      photoUri,
-    };
-    const updated = [record, ...history].slice(0, MAX_HISTORY);
-    setHistory(updated);
-    await save(updated);
-  }, [history]);
+  const addScan = useCallback(
+    async (analysis: SceneAnalysis, photoUri?: string) => {
+      setHistory((prev) => {
+        const record: ScanRecord = {
+          id: `scan_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+          analysis,
+          scannedAt: Date.now(),
+          photoUri,
+        };
+        const updated = [record, ...prev].slice(0, MAX_HISTORY);
+        persist(updated);
+        return updated;
+      });
+    },
+    []
+  );
+
+  const deleteScan = useCallback(async (id: string) => {
+    setHistory((prev) => {
+      const updated = prev.filter((r) => r.id !== id);
+      persist(updated);
+      return updated;
+    });
+  }, []);
 
   const clearHistory = useCallback(async () => {
     setHistory([]);
@@ -55,7 +81,7 @@ export function ScanHistoryProvider({ children }: { children: React.ReactNode })
   }, []);
 
   return (
-    <ScanHistoryContext.Provider value={{ history, addScan, clearHistory }}>
+    <ScanHistoryContext.Provider value={{ history, addScan, deleteScan, clearHistory }}>
       {children}
     </ScanHistoryContext.Provider>
   );

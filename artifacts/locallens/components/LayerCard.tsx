@@ -65,9 +65,16 @@ export function LayerCard({ layer, onLike, onPress, style }: LayerCardProps) {
 
         <View style={styles.content}>
           <View style={styles.header}>
-            <View style={[styles.typePill, { backgroundColor: config.color + "18", borderColor: config.color + "35", borderWidth: 1 }]}>
-              <Feather name={config.icon} size={9} color={config.color} />
-              <Text style={[styles.typeText, { color: config.color }]}>{config.label}</Text>
+            <View style={styles.headerLeft}>
+              <View style={[styles.typePill, { backgroundColor: config.color + "18", borderColor: config.color + "35", borderWidth: 1 }]}>
+                <Feather name={config.icon} size={9} color={config.color} />
+                <Text style={[styles.typeText, { color: config.color }]}>{config.label}</Text>
+              </View>
+              {layer.isNew && (
+                <View style={styles.newBadge}>
+                  <Text style={styles.newBadgeText}>NEW</Text>
+                </View>
+              )}
             </View>
             <Text style={styles.timeText}>{timeAgo}</Text>
           </View>
@@ -161,6 +168,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 2,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  newBadge: {
+    backgroundColor: Colors.neonGreen + "20",
+    borderWidth: 1,
+    borderColor: Colors.neonGreen + "60",
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  newBadgeText: {
+    color: Colors.neonGreen,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.5,
   },
   typePill: {
     flexDirection: "row",
