@@ -34,10 +34,10 @@ interface AddLayerSheetProps {
 }
 
 const TYPE_OPTIONS: { type: ARLayer["type"]; label: string; icon: string; color: string }[] = [
-  { type: "user", label: "My Note", icon: "edit-2", color: Colors.palm },
-  { type: "legend", label: "Legend", icon: "star", color: Colors.gold },
-  { type: "story", label: "Story", icon: "feather", color: Colors.sunset },
-  { type: "fact", label: "Fact", icon: "book-open", color: Colors.teal },
+  { type: "user", label: "My Note", icon: "edit-2", color: Colors.warnAmber },
+  { type: "urban_legend", label: "Urban Legend", icon: "eye", color: Colors.eerieViolet },
+  { type: "scary", label: "Creepy", icon: "alert-triangle", color: Colors.bloodRed },
+  { type: "hack", label: "Object Hack", icon: "tool", color: Colors.neonGreen },
 ];
 
 export function AddLayerSheet({ visible, onClose, initialContent = "", initialTitle = "", initialType = "user", capturedPhotoUri }: AddLayerSheetProps) {

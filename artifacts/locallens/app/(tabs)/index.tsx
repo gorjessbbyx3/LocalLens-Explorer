@@ -7,6 +7,7 @@ import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Platform,
   Share,
   StyleSheet,
@@ -30,13 +31,14 @@ export default function CameraScreen() {
   const { addLayer } = useLayers();
   const [showAddLayer, setShowAddLayer] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
+  const pulseRing = useRef(new Animated.Value(1)).current;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   if (!permission) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={Colors.teal} />
+        <ActivityIndicator color={Colors.eerieViolet} />
       </View>
     );
   }
@@ -47,15 +49,15 @@ export default function CameraScreen() {
         <LinearGradient colors={[Colors.background, Colors.ocean]} style={StyleSheet.absoluteFill} />
         <View style={[styles.permissionContent, { paddingTop: topPad + 40 }]}>
           <View style={styles.permissionIcon}>
-            <Feather name="camera" size={48} color={Colors.teal} />
+            <Feather name="eye" size={44} color={Colors.eerieViolet} />
           </View>
-          <Text style={styles.permissionTitle}>Camera Access</Text>
+          <Text style={styles.permissionTitle}>Enable Detection</Text>
           <Text style={styles.permissionSubtitle}>
-            LocalLens needs your camera to analyze scenes and overlay Hawaiian legends, fun facts, and hidden stories.
+            LocalLens needs your camera to scan objects and surfaces for hidden urban legends, creepy reports, and secret object hacks.
           </Text>
           <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission} activeOpacity={0.85}>
-            <LinearGradient colors={[Colors.sunset, Colors.coral]} style={styles.permissionBtnGradient}>
-              <Text style={styles.permissionBtnText}>Enable Camera</Text>
+            <LinearGradient colors={[Colors.eerieViolet, Colors.violet]} style={styles.permissionBtnGradient}>
+              <Text style={styles.permissionBtnText}>Activate Scanner</Text>
             </LinearGradient>
           </TouchableOpacity>
         </View>
@@ -65,17 +67,22 @@ export default function CameraScreen() {
 
   const handleCapture = async () => {
     if (isAnalyzing || isCapturing) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsCapturing(true);
+
+    Animated.sequence([
+      Animated.timing(pulseRing, { toValue: 1.3, duration: 120, useNativeDriver: true }),
+      Animated.timing(pulseRing, { toValue: 1, duration: 200, useNativeDriver: true }),
+    ]).start();
 
     try {
       if (Platform.OS === "web") {
         const mockAnalysis = {
-          title: "Waikiki Beach's Hidden Legend",
-          content: "According to Hawaiian legend, the rocks along Waikiki Beach were placed by the Menehune — mythical little people who worked only at night. Each stone is said to hold a different mana (spiritual power), and locals still leave offerings at dawn for safe voyages across the Pacific.",
-          type: "legend" as const,
-          confidence: 0.92,
-          tags: ["waikiki", "menehune", "ocean", "legend"],
+          title: "Busby's Death Chair — Verified Reports",
+          content: "The chair you're looking at shares a profile with the most documented cursed object in English history. Thomas Busby's stoop chair, preserved in Thirsk Museum, North Yorkshire, has been linked to 63 documented deaths since 1702. The museum now suspends it from the ceiling so visitors cannot sit in it. Reports from pub staff in the 1970s describe an 'unusually high rate of fatal accidents' among anyone who occupied the seat on a dare.",
+          type: "urban_legend" as const,
+          confidence: 0.88,
+          tags: ["chair", "curse", "england", "verified"],
         };
         setCurrentAnalysis(mockAnalysis);
       } else {
@@ -87,18 +94,18 @@ export default function CameraScreen() {
             setCurrentAnalysis(result);
           } else {
             const fallback = {
-              title: "Mystery Spot Detected!",
-              content: "The spirits of this place guard their secrets well. But local legends say that wherever you stand in Hawaii, you're standing on sacred ground shaped by the gods Pele, Maui, and Lono over thousands of years.",
-              type: "legend" as const,
-              confidence: 0.7,
-              tags: ["hawaii", "sacred", "mystery"],
+              title: "Anomaly in the Signal",
+              content: "The pattern recognition system flagged something here but couldn't classify it. Some objects exist in a documented grey zone — too strange for standard archives, too consistent to dismiss. Whatever you're pointing at has been noticed before. The record is just... hard to find.",
+              type: "urban_legend" as const,
+              confidence: 0.65,
+              tags: ["anomaly", "unclassified", "flagged"],
             };
             setCurrentAnalysis(fallback);
           }
         }
       }
     } catch {
-      Alert.alert("Oops", "Couldn't analyze the scene. Try again!");
+      Alert.alert("Scan Failed", "Detection interrupted. Try again.");
     } finally {
       setIsCapturing(false);
     }
@@ -113,9 +120,13 @@ export default function CameraScreen() {
     if (!currentAnalysis) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
+      const typeLabel =
+        currentAnalysis.type === "urban_legend" ? "Urban Legend" :
+        currentAnalysis.type === "scary" ? "Creepy Report" :
+        "Object Hack";
       await Share.share({
         title: currentAnalysis.title,
-        message: `🌺 ${currentAnalysis.title}\n\n${currentAnalysis.content}\n\nDiscovered with LocalLens AR Explorer`,
+        message: `[${typeLabel}] ${currentAnalysis.title}\n\n${currentAnalysis.content}\n\nDetected with LocalLens AR Scanner`,
       });
     } catch {}
   };
@@ -131,34 +142,36 @@ export default function CameraScreen() {
         <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
       ) : (
         <LinearGradient
-          colors={[Colors.ocean, Colors.background, Colors.surface]}
+          colors={[Colors.background, Colors.ocean, Colors.surface]}
           style={StyleSheet.absoluteFill}
         />
       )}
 
       <LinearGradient
-        colors={["rgba(0,0,0,0.6)", "transparent", "transparent", "rgba(0,0,0,0.5)"]}
+        colors={["rgba(8,0,16,0.7)", "transparent", "transparent", "rgba(8,0,16,0.55)"]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
 
       <View style={[styles.topBar, { top: topPad + 10 }]} pointerEvents="box-none">
         <View style={styles.logoRow}>
-          <View style={styles.logoDot} />
+          <View style={[styles.logoDot, { backgroundColor: Colors.eerieViolet }]} />
           <Text style={styles.logoText}>LocalLens</Text>
-          <View style={[styles.logoDot, { backgroundColor: Colors.gold }]} />
+          <View style={[styles.logoDot, { backgroundColor: Colors.neonGreen }]} />
         </View>
         <View style={styles.tagline}>
-          <Text style={styles.taglineText}>Scan to discover hidden stories</Text>
+          <Feather name="zap" size={10} color={Colors.eerieViolet} />
+          <Text style={styles.taglineText}>Point at anything. Uncover the truth.</Text>
         </View>
       </View>
 
       {!currentAnalysis && !isAnalyzing && (
         <View style={styles.scanGuide} pointerEvents="none">
-          <View style={styles.scanCorner} />
-          <View style={[styles.scanCorner, styles.scanCornerTR]} />
-          <View style={[styles.scanCorner, styles.scanCornerBL]} />
-          <View style={[styles.scanCorner, styles.scanCornerBR]} />
+          <View style={[styles.scanCorner, { borderColor: Colors.neonGreen }]} />
+          <View style={[styles.scanCorner, styles.scanCornerTR, { borderColor: Colors.neonGreen }]} />
+          <View style={[styles.scanCorner, styles.scanCornerBL, { borderColor: Colors.neonGreen }]} />
+          <View style={[styles.scanCorner, styles.scanCornerBR, { borderColor: Colors.neonGreen }]} />
+          <Text style={styles.scanHint}>aim at any object</Text>
         </View>
       )}
 
@@ -176,31 +189,36 @@ export default function CameraScreen() {
           onPress={() => router.push("/(tabs)/gallery")}
           activeOpacity={0.8}
         >
-          <Feather name="grid" size={22} color={Colors.white} />
+          <Feather name="layers" size={21} color={Colors.textSecondary} />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.captureBtn, (isAnalyzing || isCapturing) && styles.captureBtnDisabled]}
-          onPress={handleCapture}
-          activeOpacity={0.85}
-          disabled={isAnalyzing || isCapturing}
-        >
-          <LinearGradient colors={[Colors.sunset, Colors.coral]} style={styles.captureBtnGradient}>
-            {isCapturing ? (
-              <ActivityIndicator color={Colors.white} size="small" />
-            ) : (
-              <Feather name="zap" size={28} color={Colors.white} />
-            )}
-          </LinearGradient>
-          <View style={styles.captureBtnRing} />
-        </TouchableOpacity>
+        <View style={styles.captureBtnWrapper}>
+          <Animated.View style={[styles.captureBtnRingOuter, { transform: [{ scale: pulseRing }] }]} />
+          <TouchableOpacity
+            style={[styles.captureBtn, (isAnalyzing || isCapturing) && styles.captureBtnDisabled]}
+            onPress={handleCapture}
+            activeOpacity={0.85}
+            disabled={isAnalyzing || isCapturing}
+          >
+            <LinearGradient
+              colors={[Colors.eerieViolet, Colors.violet]}
+              style={styles.captureBtnGradient}
+            >
+              {isCapturing ? (
+                <ActivityIndicator color={Colors.white} size="small" />
+              ) : (
+                <Feather name="eye" size={28} color={Colors.white} />
+              )}
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={styles.sideBtn}
           onPress={() => setShowAddLayer(true)}
           activeOpacity={0.8}
         >
-          <Feather name="plus" size={22} color={Colors.white} />
+          <Feather name="plus" size={21} color={Colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -241,37 +259,41 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: Colors.teal + "22",
+    backgroundColor: Colors.eerieViolet + "20",
+    borderWidth: 1,
+    borderColor: Colors.eerieViolet + "40",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 24,
   },
   permissionTitle: {
-    color: Colors.white,
-    fontSize: 28,
+    color: Colors.text,
+    fontSize: 27,
     fontWeight: "800",
     marginBottom: 12,
+    letterSpacing: -0.3,
   },
   permissionSubtitle: {
     color: Colors.textSecondary,
-    fontSize: 16,
+    fontSize: 15,
     textAlign: "center",
-    lineHeight: 26,
+    lineHeight: 24,
     marginBottom: 40,
   },
   permissionBtn: {
     width: "100%",
-    borderRadius: 16,
+    borderRadius: 14,
     overflow: "hidden",
   },
   permissionBtnGradient: {
-    padding: 18,
+    padding: 17,
     alignItems: "center",
   },
   permissionBtnText: {
     color: Colors.white,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
+    letterSpacing: 0.5,
   },
   topBar: {
     position: "absolute",
@@ -284,33 +306,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 4,
+    marginBottom: 5,
   },
   logoDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.teal,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   logoText: {
-    color: Colors.white,
-    fontSize: 22,
+    color: Colors.text,
+    fontSize: 21,
     fontWeight: "800",
     letterSpacing: 0.5,
-    textShadowColor: Colors.black,
-    textShadowRadius: 8,
+    textShadowColor: Colors.eerieViolet,
+    textShadowRadius: 10,
   },
   tagline: {
-    backgroundColor: "rgba(0,0,0,0.4)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(8,0,16,0.55)",
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.eerieViolet + "30",
   },
   taglineText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "500",
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
   },
   scanGuide: {
     position: "absolute",
@@ -318,14 +344,15 @@ const styles = StyleSheet.create({
     left: "15%",
     right: "15%",
     bottom: "35%",
+    alignItems: "center",
+    justifyContent: "flex-end",
   },
   scanCorner: {
     position: "absolute",
-    width: 28,
-    height: 28,
-    borderColor: Colors.teal,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
+    width: 26,
+    height: 26,
+    borderTopWidth: 2.5,
+    borderLeftWidth: 2.5,
     top: 0,
     left: 0,
     borderRadius: 2,
@@ -335,14 +362,14 @@ const styles = StyleSheet.create({
     right: 0,
     left: undefined,
     borderLeftWidth: 0,
-    borderRightWidth: 3,
+    borderRightWidth: 2.5,
   },
   scanCornerBL: {
     top: undefined,
     bottom: 0,
     left: 0,
     borderTopWidth: 0,
-    borderBottomWidth: 3,
+    borderBottomWidth: 2.5,
   },
   scanCornerBR: {
     top: undefined,
@@ -351,8 +378,15 @@ const styles = StyleSheet.create({
     right: 0,
     borderTopWidth: 0,
     borderLeftWidth: 0,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
+    borderBottomWidth: 2.5,
+    borderRightWidth: 2.5,
+  },
+  scanHint: {
+    color: Colors.neonGreen + "88",
+    fontSize: 10,
+    letterSpacing: 2,
+    fontWeight: "500",
+    marginBottom: 4,
   },
   bottomBar: {
     position: "absolute",
@@ -365,21 +399,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   sideBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "rgba(15,8,32,0.7)",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+    borderColor: Colors.border,
+  },
+  captureBtnWrapper: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   captureBtn: {
     alignItems: "center",
     justifyContent: "center",
   },
   captureBtnDisabled: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   captureBtnGradient: {
     width: 72,
@@ -387,17 +425,17 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: Colors.sunset,
-    shadowOpacity: 0.8,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowColor: Colors.eerieViolet,
+    shadowOpacity: 0.9,
+    shadowRadius: 20,
+    elevation: 14,
   },
-  captureBtnRing: {
+  captureBtnRingOuter: {
     position: "absolute",
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    borderWidth: 2,
-    borderColor: "rgba(255,107,53,0.4)",
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 1.5,
+    borderColor: Colors.eerieViolet + "50",
   },
 });

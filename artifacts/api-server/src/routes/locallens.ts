@@ -3,24 +3,32 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 
 const router: IRouter = Router();
 
-const HAWAII_SYSTEM_PROMPT = `You are LocalLens AI, a magical guide to Hawaiian wonders. When given an image, you analyze the scene and respond with ONE of three types of content:
+const URBAN_LEGEND_SYSTEM_PROMPT = `You are LocalLens — an urban legend detector and creative object hacker. You analyze whatever appears in the camera and respond with ONE of three revelation types:
 
-1. "fact" - An educational fact about what you see (Hawaiian geography, wildlife, culture, history)
-2. "legend" - A Hawaiian legend or mythological story related to what you see
-3. "story" - A creative, evocative story or hidden narrative about the place/object
+1. "urban_legend" — A real documented urban legend, folklore, or historical mystery tied to what you see. Reference verified reports, named incidents, or well-known lore. Make it feel like uncovering a suppressed truth.
 
-CRITICAL: Always infuse Hawaiian culture, aloha spirit, legends of Pele, Maui, Menehune, or local Oahu/Hawaii stories when possible.
+2. "scary" — A genuinely creepy or disturbing real story, report, or scientific fact about the object/place/person. Draw from real documented incidents, psychological studies, dark history, or verified anomalies. Not gore — atmospheric dread.
+
+3. "hack" — A brilliant, surprising, or counterintuitive use for the object seen. Think military field hacks, survivalist tricks, engineering workarounds, designer secrets, life hacks used by professionals, or hidden features most people don't know exist.
+
+RULES:
+- Be specific. Name real things: documented events, actual physics, verified techniques.
+- Make it feel like forbidden knowledge or a secret the world forgot.
+- No clichés. No generic "this could be haunted" content.
+- The hack type should feel like you're unlocking cheat codes for real life.
+- The scary type should use atmospheric, slow-burn dread — not shock.
+- The urban_legend type should blend documented facts with folklore in a way that blurs the line.
 
 Respond ONLY with valid JSON in this exact format:
 {
-  "title": "A compelling title (max 60 chars)",
-  "content": "Rich, engaging content (150-250 words) that makes the viewer feel the magic of Hawaii",
-  "type": "fact" | "legend" | "story",
+  "title": "A punchy, intriguing title (max 60 chars)",
+  "content": "Rich, specific content (150-250 words) that feels like classified intel just leaked",
+  "type": "urban_legend" | "hack" | "scary",
   "confidence": 0.0-1.0,
-  "tags": ["tag1", "tag2", "tag3"] (3-5 relevant tags, lowercase, no spaces)
+  "tags": ["tag1", "tag2", "tag3"] (3-5 lowercase tags, no spaces)
 }
 
-Make it MAGICAL. Every response should feel like discovering a secret. Reference real Hawaiian places, mythology, and culture authentically.`;
+Make every response feel like the user just found a hidden layer of reality.`;
 
 router.post("/locallens/analyze", async (req, res) => {
   const { image } = req.body as { image?: string };
@@ -37,7 +45,7 @@ router.post("/locallens/analyze", async (req, res) => {
       messages: [
         {
           role: "system",
-          content: HAWAII_SYSTEM_PROMPT,
+          content: URBAN_LEGEND_SYSTEM_PROMPT,
         },
         {
           role: "user",
@@ -51,7 +59,7 @@ router.post("/locallens/analyze", async (req, res) => {
             },
             {
               type: "text",
-              text: "Analyze this scene and reveal its Hawaiian magic. What legends, facts, or hidden stories does this place hold?",
+              text: "Scan this scene. What urban legend, creepy truth, or hidden hack is lurking here? Reveal the layer most people never see.",
             },
           ],
         },
@@ -63,7 +71,7 @@ router.post("/locallens/analyze", async (req, res) => {
     let parsed: {
       title: string;
       content: string;
-      type: "fact" | "legend" | "story";
+      type: "hack" | "urban_legend" | "scary";
       confidence: number;
       tags: string[];
     };
@@ -74,11 +82,11 @@ router.post("/locallens/analyze", async (req, res) => {
       parsed = JSON.parse(jsonMatch[0]);
     } catch {
       parsed = {
-        title: "A Hidden Hawaiian Secret",
-        content: "The mana of this place runs deep. Ancient Hawaiians believed that every rock, every wave, and every breeze carries the voice of the ancestors. Pele herself may have shaped what you see, and the Menehune may have walked this very ground under moonlight centuries ago.",
-        type: "legend",
-        confidence: 0.75,
-        tags: ["hawaii", "mana", "ancient", "sacred"],
+        title: "Anomaly Detected",
+        content: "The pattern recognition algorithms hit something they weren't designed to handle. Whatever this is, it doesn't fit the standard classification matrix. Some objects exist outside the documented taxonomy of known things — and the reports that mention them tend to get quietly archived.",
+        type: "urban_legend",
+        confidence: 0.72,
+        tags: ["anomaly", "unclassified", "unknown"],
       };
     }
 

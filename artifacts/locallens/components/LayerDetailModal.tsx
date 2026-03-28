@@ -27,10 +27,10 @@ interface LayerDetailModalProps {
 }
 
 const TYPE_CONFIG = {
-  fact: { icon: "book-open" as const, color: Colors.teal, label: "Fun Fact" },
-  legend: { icon: "star" as const, color: Colors.gold, label: "Hawaiian Legend" },
-  story: { icon: "feather" as const, color: Colors.sunset, label: "Hidden Story" },
-  user: { icon: "user" as const, color: Colors.palm, label: "My Layer" },
+  hack: { icon: "tool" as const, color: Colors.neonGreen, label: "OBJECT HACK" },
+  urban_legend: { icon: "eye" as const, color: Colors.eerieViolet, label: "URBAN LEGEND" },
+  scary: { icon: "alert-triangle" as const, color: Colors.bloodRed, label: "CREEPY REPORT" },
+  user: { icon: "user" as const, color: Colors.warnAmber, label: "MY LAYER" },
 };
 
 export function LayerDetailModal({ layer, visible, onClose, onLike, onDelete }: LayerDetailModalProps) {
@@ -44,7 +44,7 @@ export function LayerDetailModal({ layer, visible, onClose, onLike, onDelete }: 
     try {
       await Share.share({
         title: layer.title,
-        message: `🌺 ${layer.title}\n\n${layer.content}\n\nDiscovered with LocalLens AR Explorer`,
+        message: `[${config.label}] ${layer.title}\n\n${layer.content}\n\nDetected with LocalLens AR Scanner`,
       });
     } catch {}
   };

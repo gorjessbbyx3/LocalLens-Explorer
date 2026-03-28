@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useState } from "react";
 export interface SceneAnalysis {
   title: string;
   content: string;
-  type: "fact" | "legend" | "story";
+  type: "hack" | "urban_legend" | "scary";
   confidence: number;
   tags: string[];
 }

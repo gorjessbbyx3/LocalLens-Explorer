@@ -14,7 +14,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.sunset,
+        tabBarActiveTintColor: Colors.eerieViolet,
         tabBarInactiveTintColor: Colors.tabBar.inactive,
         tabBarStyle: {
           position: "absolute",
@@ -34,9 +34,9 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Explore",
-          tabBarIcon: ({ color, focused }) => (
-            <Feather name="camera" size={22} color={color} />
+          title: "Scanner",
+          tabBarIcon: ({ color }) => (
+            <Feather name="eye" size={22} color={color} />
           ),
         }}
       />

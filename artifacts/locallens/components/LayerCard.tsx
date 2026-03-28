@@ -8,10 +8,30 @@ import { Colors } from "@/constants/colors";
 import type { ARLayer } from "@/context/LayersContext";
 
 const TYPE_CONFIG = {
-  fact: { icon: "book-open" as const, color: Colors.teal, label: "Fact", gradient: [Colors.teal + "33", Colors.ocean + "80"] as const },
-  legend: { icon: "star" as const, color: Colors.gold, label: "Legend", gradient: [Colors.gold + "33", Colors.sunset + "80"] as const },
-  story: { icon: "feather" as const, color: Colors.sunset, label: "Story", gradient: [Colors.sunset + "33", Colors.coral + "80"] as const },
-  user: { icon: "user" as const, color: Colors.palm, label: "My Layer", gradient: [Colors.palm + "33", Colors.palmLight + "80"] as const },
+  hack: {
+    icon: "tool" as const,
+    color: Colors.neonGreen,
+    label: "HACK",
+    gradient: [Colors.neonGreen + "22", Colors.neonGreenDim + "08"] as const,
+  },
+  urban_legend: {
+    icon: "eye" as const,
+    color: Colors.eerieViolet,
+    label: "LEGEND",
+    gradient: [Colors.eerieViolet + "22", Colors.violet + "08"] as const,
+  },
+  scary: {
+    icon: "alert-triangle" as const,
+    color: Colors.bloodRed,
+    label: "CREEPY",
+    gradient: [Colors.bloodRed + "22", Colors.bloodRedLight + "08"] as const,
+  },
+  user: {
+    icon: "user" as const,
+    color: Colors.warnAmber,
+    label: "MY LAYER",
+    gradient: [Colors.warnAmber + "22", Colors.warnAmber + "08"] as const,
+  },
 };
 
 interface LayerCardProps {
@@ -22,7 +42,7 @@ interface LayerCardProps {
 }
 
 export function LayerCard({ layer, onLike, onPress, style }: LayerCardProps) {
-  const config = TYPE_CONFIG[layer.type];
+  const config = TYPE_CONFIG[layer.type] ?? TYPE_CONFIG.user;
   const timeAgo = getTimeAgo(layer.createdAt);
 
   const handleLike = () => {
@@ -32,19 +52,21 @@ export function LayerCard({ layer, onLike, onPress, style }: LayerCardProps) {
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={[styles.container, style]}>
-      <LinearGradient colors={["#111827", "#1F2937"]} style={styles.card}>
+      <LinearGradient colors={["#0F0820", "#1A1030"]} style={styles.card}>
+        <View style={[styles.accentLine, { backgroundColor: config.color }]} />
+
         {layer.photoUri ? (
           <Image source={{ uri: layer.photoUri }} style={styles.photo} resizeMode="cover" />
         ) : (
           <LinearGradient colors={config.gradient} style={styles.iconBg}>
-            <Feather name={config.icon} size={28} color={config.color} />
+            <Feather name={config.icon} size={26} color={config.color} />
           </LinearGradient>
         )}
 
         <View style={styles.content}>
           <View style={styles.header}>
-            <View style={[styles.typePill, { backgroundColor: config.color + "22" }]}>
-              <Feather name={config.icon} size={11} color={config.color} />
+            <View style={[styles.typePill, { backgroundColor: config.color + "18", borderColor: config.color + "35", borderWidth: 1 }]}>
+              <Feather name={config.icon} size={9} color={config.color} />
               <Text style={[styles.typeText, { color: config.color }]}>{config.label}</Text>
             </View>
             <Text style={styles.timeText}>{timeAgo}</Text>
@@ -55,7 +77,7 @@ export function LayerCard({ layer, onLike, onPress, style }: LayerCardProps) {
 
           {layer.location?.name && (
             <View style={styles.locationRow}>
-              <Feather name="map-pin" size={11} color={Colors.textMuted} />
+              <Feather name="map-pin" size={10} color={Colors.textMuted} />
               <Text style={styles.locationText}>{layer.location.name}</Text>
             </View>
           )}
@@ -63,7 +85,7 @@ export function LayerCard({ layer, onLike, onPress, style }: LayerCardProps) {
           <View style={styles.footer}>
             <Text style={styles.author}>{layer.author}</Text>
             <TouchableOpacity onPress={handleLike} style={styles.likeBtn} activeOpacity={0.7}>
-              <Feather name="heart" size={14} color={Colors.sunset} />
+              <Feather name="heart" size={13} color={Colors.bloodRed} />
               <Text style={styles.likeCount}>{layer.likes}</Text>
             </TouchableOpacity>
           </View>
@@ -89,38 +111,50 @@ function getTimeAgo(timestamp: number): string {
 const styles = StyleSheet.create({
   container: {
     marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 16,
+    marginBottom: 10,
+    borderRadius: 14,
     overflow: "hidden",
     shadowColor: Colors.black,
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
   card: {
     flexDirection: "row",
-    padding: 14,
+    padding: 12,
     gap: 12,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 16,
+    borderRadius: 14,
+    position: "relative",
+    overflow: "hidden",
+  },
+  accentLine: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 3,
+    opacity: 0.8,
   },
   photo: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
+    width: 68,
+    height: 68,
+    borderRadius: 10,
+    marginLeft: 6,
   },
   iconBg: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
+    width: 68,
+    height: 68,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    marginLeft: 6,
   },
   content: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   header: {
     flexDirection: "row",
@@ -132,39 +166,40 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: 5,
   },
   typeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.5,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.2,
   },
   timeText: {
     color: Colors.textMuted,
-    fontSize: 11,
+    fontSize: 10,
   },
   title: {
-    color: Colors.white,
-    fontSize: 14,
+    color: Colors.text,
+    fontSize: 13.5,
     fontWeight: "700",
-    lineHeight: 20,
+    lineHeight: 19,
+    letterSpacing: -0.2,
   },
   preview: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: 11.5,
     lineHeight: 17,
   },
   locationRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
     marginTop: 2,
   },
   locationText: {
     color: Colors.textMuted,
-    fontSize: 11,
+    fontSize: 10,
   },
   footer: {
     flexDirection: "row",
@@ -174,7 +209,7 @@ const styles = StyleSheet.create({
   },
   author: {
     color: Colors.textMuted,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "500",
   },
   likeBtn: {
@@ -183,8 +218,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   likeCount: {
-    color: Colors.sunset,
-    fontSize: 12,
+    color: Colors.bloodRed,
+    fontSize: 11,
     fontWeight: "600",
   },
 });
