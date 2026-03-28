@@ -31,39 +31,34 @@ interface AROverlayProps {
   onSave: () => void;
   onDismiss: () => void;
   onShare: () => void;
+  /** If set, the overlay auto-dismisses after this many ms and fires onAutoDismiss */
+  autoDismissMs?: number;
+  onAutoDismiss?: () => void;
 }
 
 const TYPE_CONFIG = {
   hack: {
-    icon: "tool" as const,
     color: Colors.neonGreen,
     label: "OBJECT HACK",
     subLabel: "LocalLens Detection",
-    glowColor: "rgba(0,255,136,0.3)",
     gradient: ["rgba(0,255,136,0.12)", "rgba(0,208,132,0.06)"] as const,
-    dimColor: "#00D084",
   },
   urban_legend: {
-    icon: "eye" as const,
     color: Colors.eerieViolet,
     label: "URBAN LEGEND",
     subLabel: "LocalLens Detection",
-    glowColor: "rgba(167,139,250,0.3)",
     gradient: ["rgba(167,139,250,0.15)", "rgba(124,58,237,0.06)"] as const,
-    dimColor: "#7C3AED",
   },
   scary: {
-    icon: "alert-triangle" as const,
     color: Colors.bloodRed,
     label: "CREEPY REPORT",
     subLabel: "LocalLens Detection",
-    glowColor: "rgba(255,59,48,0.3)",
     gradient: ["rgba(255,59,48,0.15)", "rgba(220,38,38,0.06)"] as const,
-    dimColor: "#DC2626",
   },
 };
 
-// SVG illustrated icons per type (translated from mockup)
+// ─── Illustrated SVG icons ────────────────────────────────────────────────────
+
 function EyeIcon({ color }: { color: string }) {
   const lashAngles = [0, 30, 60, 120, 150, 180, 210, 240, 300, 330];
   return (
@@ -75,15 +70,10 @@ function EyeIcon({ color }: { color: string }) {
       {lashAngles.map((a, i) => {
         const rad = (a * Math.PI) / 180;
         return (
-          <Line
-            key={i}
-            x1={40 + Math.cos(rad) * 20}
-            y1={40 + Math.sin(rad) * 20}
-            x2={40 + Math.cos(rad) * 36}
-            y2={40 + Math.sin(rad) * 36}
-            stroke={color}
-            strokeWidth="1"
-            strokeOpacity="0.4"
+          <Line key={i}
+            x1={40 + Math.cos(rad) * 20} y1={40 + Math.sin(rad) * 20}
+            x2={40 + Math.cos(rad) * 36} y2={40 + Math.sin(rad) * 36}
+            stroke={color} strokeWidth="1" strokeOpacity="0.4"
           />
         );
       })}
@@ -98,16 +88,8 @@ function TriangleIcon({ color }: { color: string }) {
       <Polygon points="40,8 74,68 6,68" stroke={color} strokeWidth="2" strokeOpacity="0.5" fill={color} fillOpacity="0.08" />
       <Polygon points="40,18 66,62 14,62" stroke={color} strokeWidth="1" strokeOpacity="0.3" fill="none" />
       {dripX.map((x, i) => (
-        <Line
-          key={i}
-          x1={x}
-          y1={68}
-          x2={x + (i % 2 === 0 ? 0 : 2)}
-          y2={72 + i * 2}
-          stroke={color}
-          strokeWidth="1.5"
-          strokeOpacity="0.5"
-        />
+        <Line key={i} x1={x} y1={68} x2={x + (i % 2 === 0 ? 0 : 2)} y2={72 + i * 2}
+          stroke={color} strokeWidth="1.5" strokeOpacity="0.5" />
       ))}
       <Rect x="37" y="30" width="6" height="22" rx="2" fill={color} fillOpacity="0.8" />
       <Circle cx="40" cy="58" r="3" fill={color} fillOpacity="0.8" />
@@ -124,16 +106,10 @@ function GearIcon({ color }: { color: string }) {
       {toothAngles.map((a, i) => {
         const rad = (a * Math.PI) / 180;
         return (
-          <Line
-            key={i}
-            x1={40 + Math.cos(rad) * 14}
-            y1={40 + Math.sin(rad) * 14}
-            x2={40 + Math.cos(rad) * 22}
-            y2={40 + Math.sin(rad) * 22}
-            stroke={color}
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeOpacity="0.7"
+          <Line key={i}
+            x1={40 + Math.cos(rad) * 14} y1={40 + Math.sin(rad) * 14}
+            x2={40 + Math.cos(rad) * 22} y2={40 + Math.sin(rad) * 22}
+            stroke={color} strokeWidth="4" strokeLinecap="round" strokeOpacity="0.7"
           />
         );
       })}
@@ -149,14 +125,24 @@ function GearIcon({ color }: { color: string }) {
   );
 }
 
-function IllustratedIcon({ type, color, size = 32 }: { type: string; color: string; size?: number }) {
-  const svgProps = { width: size, height: size };
-  if (type === "scary") return <View style={svgProps}><TriangleIcon color={color} /></View>;
-  if (type === "hack") return <View style={svgProps}><GearIcon color={color} /></View>;
-  return <View style={svgProps}><EyeIcon color={color} /></View>;
+function IllustratedIcon({ type, color, size = 28 }: { type: string; color: string; size?: number }) {
+  const s = { width: size, height: size };
+  if (type === "scary") return <View style={s}><TriangleIcon color={color} /></View>;
+  if (type === "hack") return <View style={s}><GearIcon color={color} /></View>;
+  return <View style={s}><EyeIcon color={color} /></View>;
 }
 
-export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }: AROverlayProps) {
+// ─── Main component ────────────────────────────────────────────────────────────
+
+export function AROverlay({
+  analysis,
+  isAnalyzing,
+  onSave,
+  onDismiss,
+  onShare,
+  autoDismissMs,
+  onAutoDismiss,
+}: AROverlayProps) {
   const insets = useSafeAreaInsets();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(60)).current;
@@ -164,6 +150,9 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
   const glitchAnim = useRef(new Animated.Value(0)).current;
   const scanLineAnim = useRef(new Animated.Value(0)).current;
   const iconPulseAnim = useRef(new Animated.Value(0.6)).current;
+  const countdownAnim = useRef(new Animated.Value(1)).current;
+  const countdownAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
   const particleAnims = useRef(
     Array.from({ length: 8 }, () => ({
       y: new Animated.Value(0),
@@ -172,77 +161,74 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
     }))
   ).current;
 
+  // Scanning animation
   useEffect(() => {
-    if (isAnalyzing) {
-      Animated.loop(
+    if (!isAnalyzing) return;
+    const loops: Animated.CompositeAnimation[] = [];
+
+    loops.push(Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.2, duration: 500, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.95, duration: 500, useNativeDriver: true }),
+      ])
+    ));
+    loops.push(Animated.loop(
+      Animated.timing(scanLineAnim, { toValue: 1, duration: 1400, useNativeDriver: true })
+    ));
+    loops.push(Animated.loop(
+      Animated.sequence([
+        Animated.timing(glitchAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
+        Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: true }),
+        Animated.delay(600),
+        Animated.timing(glitchAnim, { toValue: 1, duration: 60, useNativeDriver: true }),
+        Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: true }),
+        Animated.delay(900),
+      ])
+    ));
+
+    particleAnims.forEach((p, i) => {
+      loops.push(Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.2, duration: 500, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 0.95, duration: 500, useNativeDriver: true }),
+          Animated.delay(i * 160),
+          Animated.parallel([
+            Animated.timing(p.opacity, { toValue: 1, duration: 250, useNativeDriver: true }),
+            Animated.timing(p.y, { toValue: -(20 + Math.random() * 60), duration: 900, useNativeDriver: true }),
+            Animated.timing(p.x, { toValue: (Math.random() - 0.5) * 80, duration: 900, useNativeDriver: true }),
+          ]),
+          Animated.timing(p.opacity, { toValue: 0, duration: 250, useNativeDriver: true }),
+          Animated.parallel([
+            Animated.timing(p.y, { toValue: 0, duration: 0, useNativeDriver: true }),
+            Animated.timing(p.x, { toValue: 0, duration: 0, useNativeDriver: true }),
+          ]),
         ])
-      ).start();
+      ));
+    });
 
-      Animated.loop(
-        Animated.timing(scanLineAnim, {
-          toValue: 1,
-          duration: 1400,
-          useNativeDriver: true,
-        })
-      ).start();
-
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(glitchAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
-          Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: true }),
-          Animated.delay(600),
-          Animated.timing(glitchAnim, { toValue: 1, duration: 60, useNativeDriver: true }),
-          Animated.timing(glitchAnim, { toValue: 0, duration: 40, useNativeDriver: true }),
-          Animated.delay(900),
-        ])
-      ).start();
-
-      particleAnims.forEach((p, i) => {
-        const delay = i * 160;
-        Animated.loop(
-          Animated.sequence([
-            Animated.delay(delay),
-            Animated.parallel([
-              Animated.timing(p.opacity, { toValue: 1, duration: 250, useNativeDriver: true }),
-              Animated.timing(p.y, { toValue: -(20 + Math.random() * 60), duration: 900, useNativeDriver: true }),
-              Animated.timing(p.x, { toValue: (Math.random() - 0.5) * 80, duration: 900, useNativeDriver: true }),
-            ]),
-            Animated.timing(p.opacity, { toValue: 0, duration: 250, useNativeDriver: true }),
-            Animated.parallel([
-              Animated.timing(p.y, { toValue: 0, duration: 0, useNativeDriver: true }),
-              Animated.timing(p.x, { toValue: 0, duration: 0, useNativeDriver: true }),
-            ]),
-          ])
-        ).start();
-      });
-    }
+    loops.forEach(l => l.start());
+    return () => loops.forEach(l => l.stop());
   }, [isAnalyzing]);
 
-  // Icon pulse loop (for the illustrated badge)
+  // Icon pulse
   useEffect(() => {
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(iconPulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
         Animated.timing(iconPulseAnim, { toValue: 0.6, duration: 1500, useNativeDriver: true }),
       ])
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, []);
 
+  // Card enter/exit animation + haptics
   useEffect(() => {
     if (analysis) {
       if (analysis.type === "scary") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setTimeout(() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        }, 350);
+        setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy), 350);
       } else if (analysis.type === "hack") {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        setTimeout(() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        }, 200);
+        setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), 200);
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -258,20 +244,43 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
     }
   }, [analysis]);
 
+  // Auto-dismiss countdown bar
+  useEffect(() => {
+    if (analysis && autoDismissMs && autoDismissMs > 0) {
+      countdownAnim.setValue(1);
+      countdownAnimRef.current = Animated.timing(countdownAnim, {
+        toValue: 0,
+        duration: autoDismissMs,
+        useNativeDriver: false, // drives width, can't use native
+      });
+      countdownAnimRef.current.start(({ finished }) => {
+        if (finished) onAutoDismiss?.();
+      });
+    } else {
+      countdownAnimRef.current?.stop();
+      countdownAnim.setValue(1);
+    }
+    return () => countdownAnimRef.current?.stop();
+  }, [analysis, autoDismissMs]);
+
   const config = analysis ? TYPE_CONFIG[analysis.type] : TYPE_CONFIG.urban_legend;
 
   const scanLineTranslate = scanLineAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [-60, 60],
   });
-
   const glitchTranslate = glitchAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 4],
   });
+  const countdownWidth = countdownAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0%", "100%"],
+  });
 
   return (
     <View style={[StyleSheet.absoluteFill, styles.container]} pointerEvents="box-none">
+      {/* Scanning state */}
       {isAnalyzing && (
         <View style={styles.analyzingContainer} pointerEvents="none">
           {particleAnims.map((p, i) => (
@@ -284,8 +293,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
                   opacity: p.opacity,
                   backgroundColor:
                     i % 3 === 0 ? Colors.neonGreen :
-                    i % 3 === 1 ? Colors.eerieViolet :
-                    Colors.bloodRed,
+                    i % 3 === 1 ? Colors.eerieViolet : Colors.bloodRed,
                   width: i % 2 === 0 ? 6 : 3,
                   height: i % 2 === 0 ? 6 : 12,
                   borderRadius: i % 2 === 0 ? 3 : 1.5,
@@ -293,22 +301,14 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
               ]}
             />
           ))}
-
           <Animated.View style={[styles.scanRingOuter, { transform: [{ scale: pulseAnim }] }]}>
             <View style={styles.scanRingInner} />
             <Animated.View
-              style={[
-                styles.scanLine,
-                { transform: [{ translateY: scanLineTranslate }] },
-              ]}
+              style={[styles.scanLine, { transform: [{ translateY: scanLineTranslate }] }]}
             />
           </Animated.View>
-
           <Animated.Text
-            style={[
-              styles.analyzingText,
-              { transform: [{ translateX: glitchTranslate }] },
-            ]}
+            style={[styles.analyzingText, { transform: [{ translateX: glitchTranslate }] }]}
           >
             SCANNING FOR ANOMALIES
           </Animated.Text>
@@ -316,6 +316,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
         </View>
       )}
 
+      {/* Analysis card */}
       {analysis && (
         <Animated.View
           style={[
@@ -327,57 +328,49 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
             },
           ]}
         >
-          {/* Card body */}
           <View
             style={[
               styles.cardBody,
-              {
-                borderColor: config.color + "40",
-                shadowColor: config.color,
-              },
+              { borderColor: config.color + "40", shadowColor: config.color },
             ]}
           >
-            {/* Illustrated header band */}
+            {/* Auto-dismiss countdown bar at the very top */}
+            {autoDismissMs && autoDismissMs > 0 && (
+              <View style={styles.countdownTrack}>
+                <Animated.View
+                  style={[
+                    styles.countdownFill,
+                    { width: countdownWidth, backgroundColor: config.color },
+                  ]}
+                />
+              </View>
+            )}
+
+            {/* Header band */}
             <View
               style={[
                 styles.cardHeaderBand,
-                {
-                  borderBottomColor: config.color + "25",
-                  backgroundColor: config.color + "0C",
-                },
+                { borderBottomColor: config.color + "25", backgroundColor: config.color + "0C" },
               ]}
             >
-              {/* Illustrated icon with pulse glow */}
               <Animated.View
                 style={[
                   styles.illustratedIconWrap,
-                  {
-                    borderColor: config.color + "50",
-                    opacity: iconPulseAnim,
-                    shadowColor: config.color,
-                  },
+                  { borderColor: config.color + "50", opacity: iconPulseAnim, shadowColor: config.color },
                 ]}
               >
                 <IllustratedIcon type={analysis.type} color={config.color} size={28} />
               </Animated.View>
 
-              {/* Type label + sub-label */}
               <View style={styles.cardHeaderText}>
-                <Text style={[styles.typeLabel, { color: config.color }]}>
-                  {config.label}
-                </Text>
-                <Text style={[styles.typeSubLabel, { color: config.color + "66" }]}>
-                  {config.subLabel}
-                </Text>
+                <Text style={[styles.typeLabel, { color: config.color }]}>{config.label}</Text>
+                <Text style={[styles.typeSubLabel, { color: config.color + "66" }]}>{config.subLabel}</Text>
               </View>
 
-              {/* Confidence + dismiss */}
               <View style={styles.headerRight}>
                 {analysis.confidence != null && (
                   <View style={styles.confidenceBadge}>
-                    <Text style={styles.confidenceText}>
-                      {Math.round(analysis.confidence * 100)}%
-                    </Text>
+                    <Text style={styles.confidenceText}>{Math.round(analysis.confidence * 100)}%</Text>
                   </View>
                 )}
                 <TouchableOpacity onPress={onDismiss} style={styles.dismissButton}>
@@ -386,7 +379,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
               </View>
             </View>
 
-            {/* Card content */}
+            {/* Content */}
             <View style={styles.cardContent}>
               <Text style={styles.analysisTitle}>{analysis.title}</Text>
               <Text style={styles.analysisContent} numberOfLines={5}>
@@ -416,11 +409,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
                 <TouchableOpacity
                   style={[
                     styles.actionBtn,
-                    {
-                      backgroundColor: config.color + "20",
-                      borderColor: config.color + "50",
-                      shadowColor: config.color,
-                    },
+                    { backgroundColor: config.color + "20", borderColor: config.color + "50", shadowColor: config.color },
                   ]}
                   onPress={onSave}
                   activeOpacity={0.8}
@@ -434,7 +423,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
               </View>
             </View>
 
-            {/* Bottom illustrated glow bar */}
+            {/* Bottom gradient glow bar */}
             <LinearGradient
               colors={["transparent", config.color, "transparent"]}
               start={{ x: 0, y: 0 }}
@@ -449,9 +438,7 @@ export function AROverlay({ analysis, isAnalyzing, onSave, onDismiss, onShare }:
 }
 
 const styles = StyleSheet.create({
-  container: {
-    pointerEvents: "box-none",
-  },
+  container: {},
   analyzingContainer: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
@@ -506,9 +493,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     fontWeight: "500",
   },
-  particle: {
-    position: "absolute",
-  },
+  particle: { position: "absolute" },
   overlayCard: {
     position: "absolute",
     left: 14,
@@ -523,6 +508,15 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 8 },
     elevation: 20,
+  },
+  countdownTrack: {
+    height: 3,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    overflow: "hidden",
+  },
+  countdownFill: {
+    height: "100%",
+    opacity: 0.7,
   },
   cardHeaderBand: {
     flexDirection: "row",
@@ -540,51 +534,24 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "transparent",
     padding: 5,
     shadowOpacity: 0.5,
     shadowRadius: 10,
     elevation: 6,
   },
-  cardHeaderText: {
-    flex: 1,
-  },
-  typeLabel: {
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  typeSubLabel: {
-    fontSize: 9,
-    fontWeight: "500",
-    letterSpacing: 0.8,
-    marginTop: 1,
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
+  cardHeaderText: { flex: 1 },
+  typeLabel: { fontSize: 10, fontWeight: "900", letterSpacing: 2 },
+  typeSubLabel: { fontSize: 9, fontWeight: "500", letterSpacing: 0.8, marginTop: 1 },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   confidenceBadge: {
     backgroundColor: Colors.surfaceLight,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 4,
   },
-  confidenceText: {
-    color: Colors.textMuted,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  dismissButton: {
-    padding: 3,
-  },
-  cardContent: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 16,
-  },
+  confidenceText: { color: Colors.textMuted, fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
+  dismissButton: { padding: 3 },
+  cardContent: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
   analysisTitle: {
     color: Colors.text,
     fontSize: 17,
@@ -599,12 +566,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     marginBottom: 12,
   },
-  tagsRow: {
-    flexDirection: "row",
-    gap: 6,
-    marginBottom: 14,
-    flexWrap: "wrap",
-  },
+  tagsRow: { flexDirection: "row", gap: 6, marginBottom: 14, flexWrap: "wrap" },
   tag: {
     flexDirection: "row",
     alignItems: "center",
@@ -614,19 +576,9 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  tagDiamond: {
-    fontSize: 7,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
-  cardActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
+  tagDiamond: { fontSize: 7 },
+  tagText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.3 },
+  cardActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   actionBtn: {
     flex: 1,
     flexDirection: "row",
@@ -640,11 +592,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  actionBtnText: {
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
+  actionBtnText: { fontSize: 13, fontWeight: "700", letterSpacing: 0.3 },
   shareIconBtn: {
     width: 44,
     height: 44,
@@ -655,8 +603,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  glowBar: {
-    height: 3,
-    opacity: 0.65,
-  },
+  glowBar: { height: 3, opacity: 0.65 },
 });
